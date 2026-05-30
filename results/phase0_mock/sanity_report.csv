@@ -1,0 +1,35 @@
+concept,language,task,value,correct,prompt,hit,rank,top1,score_correct,score_best_other,margin,norm_margin,n_candidates
+days,en,tomorrow,Monday,Tuesday,Today is Monday. Tomorrow is,False,5,Friday,-8.4938,-8.213,-0.2808,-2.4882,7
+days,en,tomorrow,Tuesday,Wednesday,Today is Tuesday. Tomorrow is,False,4,Friday,-8.4624,-8.213,-0.2495,-2.2102,7
+days,en,tomorrow,Wednesday,Thursday,Today is Wednesday. Tomorrow is,False,2,Friday,-8.3648,-8.213,-0.1518,-1.3454,7
+days,en,tomorrow,Thursday,Friday,Today is Thursday. Tomorrow is,True,0,Friday,-8.213,-8.3498,0.1369,1.2125,7
+days,en,tomorrow,Friday,Saturday,Today is Friday. Tomorrow is,False,1,Friday,-8.3498,-8.213,-0.1369,-1.2125,7
+days,en,tomorrow,Saturday,Sunday,Today is Saturday. Tomorrow is,False,3,Friday,-8.454,-8.213,-0.2411,-2.136,7
+days,en,tomorrow,Sunday,Monday,Today is Sunday. Tomorrow is,False,6,Friday,-8.593,-8.213,-0.3801,-3.3675,7
+days,en,yesterday,Monday,Sunday,Today is Monday. Yesterday was,False,4,Friday,-8.4414,-8.2184,-0.223,-2.2818,7
+days,en,yesterday,Tuesday,Monday,Today is Tuesday. Yesterday was,False,5,Friday,-8.5009,-8.2184,-0.2826,-2.8909,7
+days,en,yesterday,Wednesday,Tuesday,Today is Wednesday. Yesterday was,False,6,Friday,-8.537,-8.2184,-0.3186,-3.2598,7
+days,en,yesterday,Thursday,Wednesday,Today is Thursday. Yesterday was,False,2,Friday,-8.3891,-8.2184,-0.1707,-1.7469,7
+days,en,yesterday,Friday,Thursday,Today is Friday. Yesterday was,False,1,Friday,-8.3437,-8.2184,-0.1253,-1.2821,7
+days,en,yesterday,Saturday,Friday,Today is Saturday. Yesterday was,True,0,Friday,-8.2184,-8.3437,0.1253,1.2821,7
+days,en,yesterday,Sunday,Saturday,Today is Sunday. Yesterday was,False,3,Friday,-8.3953,-8.2184,-0.177,-1.8105,7
+days,zh,tomorrow,星期一,星期二,今天是星期一。明天是,False,4,星期五,-24.8482,-24.551,-0.2973,-2.3838,7
+days,zh,tomorrow,星期二,星期三,今天是星期二。明天是,False,3,星期五,-24.7779,-24.551,-0.2269,-1.8199,7
+days,zh,tomorrow,星期三,星期四,今天是星期三。明天是,False,5,星期五,-24.8679,-24.551,-0.3169,-2.5412,7
+days,zh,tomorrow,星期四,星期五,今天是星期四。明天是,True,0,星期五,-24.551,-24.6091,0.0581,0.466,7
+days,zh,tomorrow,星期五,星期六,今天是星期五。明天是,False,6,星期五,-24.9105,-24.551,-0.3595,-2.883,7
+days,zh,tomorrow,星期六,星期日,今天是星期六。明天是,False,2,星期五,-24.7621,-24.551,-0.2112,-1.6934,7
+days,zh,tomorrow,星期日,星期一,今天是星期日。明天是,False,1,星期五,-24.6091,-24.551,-0.0581,-0.466,7
+days,zh,yesterday,星期一,星期日,今天是星期一。昨天是,False,2,星期五,-24.7621,-24.551,-0.2112,-1.6934,7
+days,zh,yesterday,星期二,星期一,今天是星期二。昨天是,False,1,星期五,-24.6091,-24.551,-0.0581,-0.466,7
+days,zh,yesterday,星期三,星期二,今天是星期三。昨天是,False,4,星期五,-24.8482,-24.551,-0.2973,-2.3838,7
+days,zh,yesterday,星期四,星期三,今天是星期四。昨天是,False,3,星期五,-24.7779,-24.551,-0.2269,-1.8199,7
+days,zh,yesterday,星期五,星期四,今天是星期五。昨天是,False,5,星期五,-24.8679,-24.551,-0.3169,-2.5412,7
+days,zh,yesterday,星期六,星期五,今天是星期六。昨天是,True,0,星期五,-24.551,-24.6091,0.0581,0.466,7
+days,zh,yesterday,星期日,星期六,今天是星期日。昨天是,False,6,星期五,-24.9105,-24.551,-0.3595,-2.883,7
+years,en,successor,1985,1986,This year is 1985. Next year is,False,6,1990,-33.3148,-32.9689,-0.3459,-2.091,9
+years,en,successor,2000,2001,This year is 2000. Next year is,False,7,2000,-33.2865,-32.8442,-0.4423,-3.1102,9
+years,en,successor,2012,2013,This year is 2012. Next year is,False,4,2009,-33.6457,-33.0326,-0.6131,-2.4373,9
+years,zh,successor,1985年,1986年,今年是1985年。明年是,False,6,1990年,-42.2291,-41.7746,-0.4545,-2.1666,9
+years,zh,successor,2000年,2001年,今年是2000年。明年是,False,6,2000年,-42.0993,-41.5231,-0.5761,-2.7578,9
+years,zh,successor,2012年,2013年,今年是2012年。明年是,False,3,2009年,-42.3075,-41.8244,-0.4831,-1.6328,9

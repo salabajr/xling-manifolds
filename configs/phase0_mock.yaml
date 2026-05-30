@@ -1,0 +1,66 @@
+# =============================================================================
+# Offline integration-test config — the `mock` backend.
+# Exercises the WHOLE pipeline (tokenization -> position resolution -> extract ->
+# fp32 cache -> metrics -> sanity report) with a tiny deterministic in-memory model,
+# NO downloads and NO GPU. Predictions are meaningless (random weights); this proves the
+# PLUMBING is correct (shapes, dtypes, cache hit/miss, manifest, report generation),
+# not model competence. The real verdict comes from phase0_dev*.yaml on a real model.
+# =============================================================================
+seed: 0
+
+model:
+  name: "mock"
+  revision: "mock-v1"
+  backend: "mock"
+  dtype: "fp32"
+  device: "cpu"
+  prepend_bos: false
+  # mock-only knobs (ignored by real backends):
+  mock_n_layers: 4
+  mock_d_model: 32
+
+languages: [en, zh]
+
+concepts:
+  - name: days
+    registry: concepts/days.yaml
+    templates: { en: templates/days_en.txt, zh: templates/days_zh.txt }
+  - name: years
+    registry: concepts/years.yaml
+    templates: { en: templates/years_en.txt, zh: templates/years_zh.txt }
+
+years:
+  start: 1900
+  end: 2025
+  en_format: "{y}"
+  zh_format: "{y}年"
+
+extraction:
+  layers: "all"
+  position_kinds: [readout, last_concept, span_mean]
+  primary_position: readout
+  max_templates_per_value: 3
+
+scoring:
+  convention: sum_logprob
+  length_normalize: false
+
+sanity:
+  days:
+    tasks: [tomorrow, yesterday]
+    provisional_bar: 0.80
+  years:
+    task: successor
+    sample: [1985, 2000, 2012]
+    candidate_window: 4
+    provisional_bar: 0.80
+  escalate_to: "Qwen2.5-7B-Instruct"
+
+paths:
+  cache_dir: cache
+  results_dir: results/phase0_mock   # separate dir so the offline test never clobbers real reports
+
+wandb:
+  mode: disabled
+  project: xling-manifolds
+  entity: null

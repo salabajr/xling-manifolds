@@ -1,0 +1,24 @@
+# Cross-Lingual Concept Manifolds — Phase 0 dependencies.
+# Versions below are the ones verified to import and interoperate on the dev box
+# (Python 3.11, CPU torch). On a GPU box install the matching CUDA torch build instead
+# of the +cpu wheel. See docs/verified_dependencies.md for primary-source notes.
+#
+# Core numerics / model loading
+torch>=2.2                 # CUDA build on GPU boxes; verified with 2.12.0+cpu locally
+transformers>=4.51         # Qwen3 needs >=4.51 (native, no trust_remote_code); verified 5.9.0
+tokenizers>=0.20
+accelerate>=0.30
+safetensors>=0.4
+huggingface_hub>=0.23
+# Interpretability backends (adapter in src/models.py hides both)
+transformer_lens>=3.3.0    # primary backend; supports Qwen3-1.7B + Qwen2.5-1.5B/3B
+nnsight>=0.7.0             # fallback backend for models TL does not support
+# Data / math / io
+numpy>=1.26
+scipy>=1.11
+pyyaml>=6.0
+pandas>=2.0
+einops>=0.7
+jaxtyping>=0.2
+# Experiment tracking (optional in Phase 0; runs disabled/offline by default)
+wandb>=0.16

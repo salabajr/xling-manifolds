@@ -1,0 +1,35 @@
+# --- environments / caches (never commit) ---
+.venv/
+.conda-env/
+.conda-env-gpu/
+.hf_cache/
+logs/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# --- activation cache + large dumps (MUST be ignored, per handoff §3/§11.10) ---
+cache/
+*.pt
+*.pth
+*.npy
+*.npz
+*.safetensors
+
+# --- run/installer logs + markers + one-off bootstrap helpers (keep run_phase0.sbatch + build_gpu_env.sh) ---
+scripts/*.log
+scripts/.*_done
+scripts/_*.sh
+
+# --- wandb local ---
+wandb/
+
+# --- OS cruft ---
+.DS_Store
+
+# --- results: keep the small human-readable reports + manifests, drop any tensors ---
+results/**/*.pt
+results/**/*.npy
+results/**/*.npz

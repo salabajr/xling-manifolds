@@ -1,0 +1,201 @@
+# days concept registry.
+# *_tok / resolved_values fields are AUTO-FILLED by src/tokenization.py with the REAL
+# tokenizer output — do not hand-edit them. The 'index' field is the ground-truth
+# EN<->ZH value alignment relied on by all later phases.
+concept: days
+geometry: circle
+values:
+- id: mon
+  index: 0
+  en: Monday
+  zh: 星期一
+  zh_variant: 周一
+  en_tok:
+    n: 1
+    ids:
+    - 7014
+    strs:
+    - ĠMonday
+  zh_tok:
+    n: 2
+    ids:
+    - 102600
+    - 14777
+    strs:
+    - æĺŁæľŁ
+    - ä¸Ģ
+  zh_variant_tok:
+    n: 1
+    ids:
+    - 112454
+    strs:
+    - åĳ¨ä¸Ģ
+- id: tue
+  index: 1
+  en: Tuesday
+  zh: 星期二
+  zh_variant: 周二
+  en_tok:
+    n: 1
+    ids:
+    - 7589
+    strs:
+    - ĠTuesday
+  zh_tok:
+    n: 2
+    ids:
+    - 102600
+    - 40820
+    strs:
+    - æĺŁæľŁ
+    - äºĮ
+  zh_variant_tok:
+    n: 1
+    ids:
+    - 115547
+    strs:
+    - åĳ¨äºĮ
+- id: wed
+  index: 2
+  en: Wednesday
+  zh: 星期三
+  zh_variant: 周三
+  en_tok:
+    n: 1
+    ids:
+    - 7920
+    strs:
+    - ĠWednesday
+  zh_tok:
+    n: 2
+    ids:
+    - 102600
+    - 44991
+    strs:
+    - æĺŁæľŁ
+    - ä¸ī
+  zh_variant_tok:
+    n: 1
+    ids:
+    - 115569
+    strs:
+    - åĳ¨ä¸ī
+- id: thu
+  index: 3
+  en: Thursday
+  zh: 星期四
+  zh_variant: 周四
+  en_tok:
+    n: 1
+    ids:
+    - 7794
+    strs:
+    - ĠThursday
+  zh_tok:
+    n: 2
+    ids:
+    - 102600
+    - 63703
+    strs:
+    - æĺŁæľŁ
+    - åĽĽ
+  zh_variant_tok:
+    n: 1
+    ids:
+    - 115035
+    strs:
+    - åĳ¨åĽĽ
+- id: fri
+  index: 4
+  en: Friday
+  zh: 星期五
+  zh_variant: 周五
+  en_tok:
+    n: 1
+    ids:
+    - 6602
+    strs:
+    - ĠFriday
+  zh_tok:
+    n: 2
+    ids:
+    - 102600
+    - 75108
+    strs:
+    - æĺŁæľŁ
+    - äºĶ
+  zh_variant_tok:
+    n: 1
+    ids:
+    - 110183
+    strs:
+    - åĳ¨äºĶ
+- id: sat
+  index: 5
+  en: Saturday
+  zh: 星期六
+  zh_variant: 周六
+  en_tok:
+    n: 1
+    ids:
+    - 7728
+    strs:
+    - ĠSaturday
+  zh_tok:
+    n: 2
+    ids:
+    - 102600
+    - 99566
+    strs:
+    - æĺŁæľŁ
+    - åħŃ
+  zh_variant_tok:
+    n: 1
+    ids:
+    - 114414
+    strs:
+    - åĳ¨åħŃ
+- id: sun
+  index: 6
+  en: Sunday
+  zh: 星期日
+  zh_variant: 周日
+  en_tok:
+    n: 1
+    ids:
+    - 7270
+    strs:
+    - ĠSunday
+  zh_tok:
+    n: 2
+    ids:
+    - 102600
+    - 8903
+    strs:
+    - æĺŁæľŁ
+    - æĹ¥
+  zh_variant_tok:
+    n: 2
+    ids:
+    - 40542
+    - 8903
+    strs:
+    - åĳ¨
+    - æĹ¥
+readout_tokens:
+  en:
+  - Monday
+  - Tuesday
+  - Wednesday
+  - Thursday
+  - Friday
+  - Saturday
+  - Sunday
+  zh:
+  - 星期一
+  - 星期二
+  - 星期三
+  - 星期四
+  - 星期五
+  - 星期六
+  - 星期日

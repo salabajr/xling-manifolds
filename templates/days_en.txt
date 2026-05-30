@@ -1,0 +1,15 @@
+# EN extraction templates for the `days` concept. One template per line; {value} = a day name.
+# Each has text AFTER {value} so a clean readout token (first suffix token) exists. Syntax is
+# varied (declarative / fronted / question / embedded). Surrounding text avoids other day names.
+Today is {value}.
+The meeting is scheduled for {value} this week.
+{value} is my favorite day of the week.
+I will see you next {value} at noon.
+She was born on a {value}, her mother told me.
+We always order pizza on {value} evenings.
+What day is it today? It is {value}.
+By {value}, the project must be finished.
+Every {value}, the museum offers free entry.
+On {value} morning, the markets reopen.
+The festival begins on {value} and lasts a week.
+Remember that the appointment is on {value}, please.

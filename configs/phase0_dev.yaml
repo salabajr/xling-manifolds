@@ -1,0 +1,76 @@
+# =============================================================================
+# Phase 0 dev run config (CANONICAL, GPU).
+# Everything that drives a Phase 0 run lives here — no magic constants in code
+# (handoff §3). The config is hashed into the cache run_id, so any change here
+# forces re-extraction (cache-poisoning guard).
+# =============================================================================
+seed: 0
+
+model:
+  # Dev model (handoff §1/§4). Qwen/Qwen3-1.7B is the INSTRUCT/post-trained checkpoint
+  # and IS in TransformerLens OFFICIAL_MODEL_NAMES (verified, see docs/verified_dependencies.md).
+  # NOTE for humans: Qwen/Qwen3-1.7B-Base is the better raw-completion model AND the one the
+  # Qwen-Scope SAEs (Phase 5) are trained on, but it is NOT in TransformerLens's list — to use it,
+  # set backend: nnsight. This is a one-line swap; flagged for a human decision (see README).
+  name: "Qwen/Qwen3-1.7B"
+  revision: "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"  # full 40-char commit SHA (short hashes rejected by HF)
+  backend: "auto"        # auto | transformer_lens | nnsight | mock  (auto = TL if supported else nnsight)
+  dtype: "bf16"          # forward-pass dtype (handoff numerics); activations + logits are ALWAYS cast to fp32
+  device: "cuda"
+  prepend_bos: false     # Qwen has no BOS token by default (bos_token is None) — verified
+  tl_process_weights: false  # use HookedTransformer.from_pretrained_no_processing (faithful resid stream,
+                             # avoids lossy LayerNorm folding in bf16 — verified TL guidance)
+  n_ctx: 2048            # Qwen3 branch hardcodes 2048 in TL; raise if prompts grow
+
+languages: [en, zh]
+
+concepts:
+  - name: days
+    registry: concepts/days.yaml
+    templates: { en: templates/days_en.txt, zh: templates/days_zh.txt }
+  - name: years
+    registry: concepts/years.yaml
+    templates: { en: templates/years_en.txt, zh: templates/years_zh.txt }
+
+# Year value range (registry expands this; handoff §6.1 default 1900-2025, configurable).
+years:
+  start: 1900
+  end: 2025
+  en_format: "{y}"
+  zh_format: "{y}年"
+
+extraction:
+  layers: "all"                                # "all" or an explicit list of ints
+  position_kinds: [readout, last_concept, span_mean]
+  primary_position: readout                    # handoff §5 — PRIMARY site
+  max_templates_per_value: null                # null = use every template; int subsamples (speed)
+
+scoring:
+  # Multi-token target scoring convention (handoff §8). We use SUM-OF-LOG-PROBS over the
+  # target's tokens (teacher-forced continuation), NOT first-token, because Chinese day words
+  # 星期一/星期二/... all SHARE their first token 星期 and differ only at the 2nd token —
+  # first-token scoring cannot distinguish them. See metrics.py docstring + preregistration.md.
+  convention: sum_logprob                      # sum_logprob | first_token
+  length_normalize: false                      # report sum (primary) and mean; ranking uses sum
+
+sanity:
+  # The bilingual-competence GATE (handoff §9). Closed-set ranking over the concept vocab.
+  days:
+    tasks: [tomorrow, yesterday]               # cyclic successor / predecessor — tests day knowledge, not lookup
+    provisional_bar: 0.80                       # provisional; HUMAN sets the final bar
+  years:
+    task: successor                             # "the year after Y" -> Y+1
+    sample: [1901, 1925, 1950, 1969, 1980, 1985, 1999, 2000, 2008, 2012, 2019, 2024]
+    candidate_window: 4                         # closed set centered on the ANSWER Y+1, inclusive:
+                                                # {Y+1-4 .. Y+1+4} = 9 candidates; chance = 1/9
+    provisional_bar: 0.80                       # provisional; HUMAN sets the final bar
+  escalate_to: "Qwen2.5-7B-Instruct"            # recommended escalation target on FAIL (handoff §9)
+
+paths:
+  cache_dir: cache
+  results_dir: results/phase0
+
+wandb:
+  mode: disabled        # disabled | offline | online
+  project: xling-manifolds
+  entity: null

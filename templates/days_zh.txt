@@ -1,0 +1,29 @@
+# ZH extraction templates for the `days` concept. One template per line; {value} = a day name
+# (星期X or 周X form). Each ZH line is followed by a "# BT:" English back-translation for a
+# Chinese-reading human to review (handoff §6.2). Syntax is varied by RESTRUCTURING whole
+# sentences (declarative / fronted / question / embedded), not by swapping fillers.
+# >>> HUMAN-GATED: a Chinese reader must confirm naturalness before Phase 1. <<<
+今天是{value}。
+# BT: Today is {value}.
+这周的会议安排在{value}。
+# BT: This week's meeting is scheduled for {value}.
+{value}是我一周中最喜欢的一天。
+# BT: {value} is my favorite day of the week.
+我们下{value}中午见。
+# BT: We'll meet next {value} at noon.
+她是在{value}出生的。
+# BT: She was born on {value}.
+我们每逢{value}晚上都点披萨。
+# BT: We order pizza every {value} evening.
+今天星期几？今天是{value}。
+# BT: What day is it today? Today is {value}.
+这个项目必须在{value}之前完成。
+# BT: This project must be finished before {value}.
+每到{value}，博物馆都免费开放。
+# BT: Every {value}, the museum is open for free.
+{value}早上，市场重新开市。
+# BT: On {value} morning, the markets reopen.
+音乐节从{value}开始，持续一周。
+# BT: The festival starts on {value} and lasts a week.
+请记住，预约时间是{value}。
+# BT: Please remember, the appointment is on {value}.

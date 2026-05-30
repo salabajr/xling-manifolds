@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xling-manifolds"
+version = "0.0.0"
+description = "Cross-Lingual Concept Manifolds — Phase 0 infrastructure + bilingual-competence gate"
+readme = "README.md"
+requires-python = ">=3.11"
+# Pinned deps live in requirements.txt (CUDA/CPU torch differs per box).
+dependencies = []
+
+[tool.setuptools]
+# `src/` is an importable package run as `python -m src.<module>` from the repo root.
+packages = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

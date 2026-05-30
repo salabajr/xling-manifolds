@@ -1,0 +1,29 @@
+# ZH extraction templates for the `years` concept. One template per line; {value} = a year in the
+# zh_format, e.g. "1985年". Each ZH line is followed by a "# BT:" English back-translation for a
+# Chinese-reading human to review (handoff §6.2). Note {value} ALREADY ends in 年, so templates use
+# e.g. "{value}底" -> "1985年底" (not "{value}年底"). Syntax varied by sentence restructuring.
+# >>> HUMAN-GATED: a Chinese reader must confirm naturalness before Phase 1. <<<
+现在是{value}。
+# BT: It is now {value}.
+根据记录，那件事发生在{value}。
+# BT: According to the records, it happened in {value}.
+{value}是科学界非凡的一年。
+# BT: {value} was a remarkable year for science.
+到{value}底，一切都变了。
+# BT: By the end of {value}, everything had changed.
+她在{value}的春天毕业。
+# BT: She graduated in the spring of {value}.
+条约在{value}签署，谈判历时很久。
+# BT: The treaty was signed in {value}; the negotiations took a long time.
+公司成立于{value}。
+# BT: The company was founded in {value}.
+那时候，也就是{value}，情况大不相同。
+# BT: Back then, that is in {value}, things were very different.
+这本书出版于{value}，后来成了经典。
+# BT: This book was published in {value} and later became a classic.
+产量在{value}前后达到顶峰，随后下降。
+# BT: Production peaked around {value} and then declined.
+他在{value}搬到了这座城市工作。
+# BT: He moved to this city in {value} for work.
+大桥在{value}建成，当地人记得很清楚。
+# BT: The bridge was completed in {value}; the locals remember it clearly.

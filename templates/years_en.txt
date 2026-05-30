@@ -1,0 +1,15 @@
+# EN extraction templates for the `years` concept. One template per line; {value} = a year (e.g.
+# "1985"). Each has text AFTER {value} so a clean readout token exists. Surrounding text avoids
+# other literal years.
+The year is {value}.
+It happened in {value}, according to the records.
+{value} was a remarkable year for science.
+By the end of {value}, everything had changed.
+She graduated in the spring of {value}.
+The treaty was signed in {value} after long talks.
+In {value}, the company was founded.
+Many things were different back in {value}.
+The book, published in {value}, became a classic.
+Production peaked around {value} and then declined.
+He moved to the city in {value} for work.
+The bridge was completed in {value}, locals recall.

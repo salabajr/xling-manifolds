@@ -1,0 +1,53 @@
+concept,language,task,value,correct,prompt,hit,rank,top1,score_correct,score_best_other,margin,norm_margin,n_candidates
+days,en,tomorrow,Monday,Tuesday,Today is Monday. Tomorrow is,False,2,Wednesday,-2.7694,-1.2694,-1.5,-1.1642,7
+days,en,tomorrow,Tuesday,Wednesday,Today is Tuesday. Tomorrow is,True,0,Wednesday,-2.5,-2.875,0.375,0.3803,7
+days,en,tomorrow,Wednesday,Thursday,Today is Wednesday. Tomorrow is,True,0,Thursday,-0.9187,-2.1687,1.25,1.1212,7
+days,en,tomorrow,Thursday,Friday,Today is Thursday. Tomorrow is,False,4,Monday,-4.192,-2.692,-1.5,-2.1461,7
+days,en,tomorrow,Friday,Saturday,Today is Friday. Tomorrow is,False,4,Wednesday,-3.5361,-1.5361,-2.0,-1.5532,7
+days,en,tomorrow,Saturday,Sunday,Today is Saturday. Tomorrow is,False,5,Wednesday,-3.72,-1.345,-2.375,-1.9875,7
+days,en,tomorrow,Sunday,Monday,Today is Sunday. Tomorrow is,False,1,Wednesday,-1.5932,-1.3432,-0.25,-0.2026,7
+days,en,yesterday,Monday,Sunday,Today is Monday. Yesterday was,False,4,Saturday,-4.2478,-3.4978,-0.75,-0.8675,7
+days,en,yesterday,Tuesday,Monday,Today is Tuesday. Yesterday was,True,0,Monday,-3.041,-4.916,1.875,1.6422,7
+days,en,yesterday,Wednesday,Tuesday,Today is Wednesday. Yesterday was,True,0,Tuesday,-1.6399,-1.7649,0.125,0.1021,7
+days,en,yesterday,Thursday,Wednesday,Today is Thursday. Yesterday was,True,0,Wednesday,-1.0727,-3.3227,2.25,1.5484,7
+days,en,yesterday,Friday,Thursday,Today is Friday. Yesterday was,False,2,Monday,-2.4884,-2.2384,-0.25,-0.1632,7
+days,en,yesterday,Saturday,Friday,Today is Saturday. Yesterday was,False,5,Monday,-3.2982,-1.7982,-1.5,-1.7075,7
+days,en,yesterday,Sunday,Saturday,Today is Sunday. Yesterday was,False,1,Monday,-1.6433,-1.2683,-0.375,-0.2398,7
+days,zh,tomorrow,星期一,星期二,今天是星期一。明天是,True,0,星期二,-2.9262,-5.3012,2.375,1.2641,7
+days,zh,tomorrow,星期二,星期三,今天是星期二。明天是,True,0,星期三,-2.4406,-4.5656,2.125,1.1317,7
+days,zh,tomorrow,星期三,星期四,今天是星期三。明天是,True,0,星期四,-3.4468,-4.5718,1.125,0.945,7
+days,zh,tomorrow,星期四,星期五,今天是星期四。明天是,True,0,星期五,-2.8554,-4.8554,2.0,1.1445,7
+days,zh,tomorrow,星期五,星期六,今天是星期五。明天是,True,0,星期六,-3.4253,-5.8003,2.375,2.0671,7
+days,zh,tomorrow,星期六,星期日,今天是星期六。明天是,True,0,星期日,-2.7694,-3.1444,0.375,0.3044,7
+days,zh,tomorrow,星期日,星期一,今天是星期日。明天是,True,0,星期一,-3.5225,-4.2725,0.75,0.5918,7
+days,zh,yesterday,星期一,星期日,今天是星期一。昨天是,True,0,星期日,-2.8636,-6.1136,3.25,1.312,7
+days,zh,yesterday,星期二,星期一,今天是星期二。昨天是,True,0,星期一,-1.3576,-4.7326,3.375,1.0746,7
+days,zh,yesterday,星期三,星期二,今天是星期三。昨天是,True,0,星期二,-0.9417,-7.5667,6.625,2.1012,7
+days,zh,yesterday,星期四,星期三,今天是星期四。昨天是,True,0,星期三,-2.2598,-7.2598,5.0,1.6401,7
+days,zh,yesterday,星期五,星期四,今天是星期五。昨天是,True,0,星期四,-4.3152,-5.3152,1.0,0.3567,7
+days,zh,yesterday,星期六,星期五,今天是星期六。昨天是,True,0,星期五,-2.1845,-5.1845,3.0,1.0182,7
+days,zh,yesterday,星期日,星期六,今天是星期日。昨天是,True,0,星期六,-2.2483,-4.6233,2.375,0.9491,7
+years,en,successor,1901,1902,This year is 1901. Next year is,True,0,1902,-0.035,-4.785,4.75,1.4117,9
+years,en,successor,1925,1926,This year is 1925. Next year is,True,0,1926,-0.071,-4.071,4.0,1.2833,9
+years,en,successor,1950,1951,This year is 1950. Next year is,True,0,1951,-0.0164,-6.1414,6.125,1.8533,9
+years,en,successor,1969,1970,This year is 1969. Next year is,True,0,1970,-0.0585,-3.0673,3.0088,0.6718,9
+years,en,successor,1980,1981,This year is 1980. Next year is,True,0,1981,-0.0371,-6.0371,6.0,1.4382,9
+years,en,successor,1985,1986,This year is 1985. Next year is,True,0,1986,-0.0139,-7.2639,7.25,1.8389,9
+years,en,successor,1999,2000,This year is 1999. Next year is,True,0,2000,-0.1105,-2.6317,2.5212,0.5389,9
+years,en,successor,2000,2001,This year is 2000. Next year is,True,0,2001,-0.0169,-6.0169,6.0,1.6098,9
+years,en,successor,2008,2009,This year is 2008. Next year is,True,0,2009,-0.0526,-5.5526,5.5,1.4352,9
+years,en,successor,2012,2013,This year is 2012. Next year is,True,0,2013,-0.0237,-6.7737,6.75,1.6687,9
+years,en,successor,2019,2020,This year is 2019. Next year is,True,0,2020,-0.5829,-1.026,0.4431,0.093,9
+years,en,successor,2024,2025,This year is 2024. Next year is,True,0,2025,-0.0816,-7.5816,7.5,1.7707,9
+years,zh,successor,1901年,1902年,今年是1901年。明年是,True,0,1902年,-2.7415,-6.7055,3.9641,1.4296,9
+years,zh,successor,1925年,1926年,今年是1925年。明年是,True,0,1926年,-2.718,-5.6966,2.9786,1.2602,9
+years,zh,successor,1950年,1951年,今年是1950年。明年是,True,0,1951年,-2.4744,-4.7664,2.2919,0.8123,9
+years,zh,successor,1969年,1970年,今年是1969年。明年是,True,0,1970年,-4.1452,-4.2113,0.0661,0.0215,9
+years,zh,successor,1980年,1981年,今年是1980年。明年是,True,0,1981年,-2.9202,-3.6144,0.6943,0.2182,9
+years,zh,successor,1985年,1986年,今年是1985年。明年是,True,0,1986年,-2.8906,-3.6399,0.7493,0.2622,9
+years,zh,successor,1999年,2000年,今年是1999年。明年是,False,1,1999年,-5.632,-3.4538,-2.1783,-0.627,9
+years,zh,successor,2000年,2001年,今年是2000年。明年是,True,0,2001年,-3.826,-4.2046,0.3787,0.1567,9
+years,zh,successor,2008年,2009年,今年是2008年。明年是,True,0,2009年,-3.3556,-3.7127,0.3571,0.1258,9
+years,zh,successor,2012年,2013年,今年是2012年。明年是,True,0,2013年,-3.0568,-3.817,0.7602,0.2485,9
+years,zh,successor,2019年,2020年,今年是2019年。明年是,False,2,2019年,-5.527,-2.7379,-2.7891,-0.7905,9
+years,zh,successor,2024年,2025年,今年是2024年。明年是,True,0,2025年,-1.4571,-4.1468,2.6897,0.9217,9

@@ -1,0 +1,68 @@
+# =============================================================================
+# Phase 0 dev run config — CPU variant (this dev box has no GPU).
+# Same model + data as phase0_dev.yaml, but device=cpu and dtype=fp32.
+#
+# Rationale: the handoff mandates bf16 forward passes for the real (GPU) experiment.
+# bf16 matmul on CPU is slow and lossy; for a LOCAL competence sanity verdict we use fp32,
+# which is MORE precise (a conservative, strictly-easier setting for a competence check).
+# The fp32-casting discipline for cached activations + logits is identical either way.
+# Use phase0_dev.yaml on the GPU/slurm box for the canonical bf16 run.
+# =============================================================================
+seed: 0
+
+model:
+  name: "Qwen/Qwen3-1.7B"
+  revision: "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
+  backend: "auto"
+  dtype: "fp32"          # CPU: full precision (bf16-on-CPU is slow + lossy)
+  device: "cpu"
+  prepend_bos: false
+  tl_process_weights: false
+  n_ctx: 2048
+
+languages: [en, zh]
+
+concepts:
+  - name: days
+    registry: concepts/days.yaml
+    templates: { en: templates/days_en.txt, zh: templates/days_zh.txt }
+  - name: years
+    registry: concepts/years.yaml
+    templates: { en: templates/years_en.txt, zh: templates/years_zh.txt }
+
+years:
+  start: 1900
+  end: 2025
+  en_format: "{y}"
+  zh_format: "{y}年"
+
+extraction:
+  layers: "all"
+  position_kinds: [readout, last_concept, span_mean]
+  primary_position: readout
+  max_templates_per_value: 6        # subsample templates so CPU extraction finishes quickly
+  concepts: [days]                  # CPU: extract days only (years' 126x extraction belongs on GPU)
+
+scoring:
+  convention: sum_logprob
+  length_normalize: false
+
+sanity:
+  days:
+    tasks: [tomorrow, yesterday]
+    provisional_bar: 0.80
+  years:
+    task: successor
+    sample: [1901, 1950, 1969, 1985, 1999, 2008, 2019, 2024]
+    candidate_window: 4
+    provisional_bar: 0.80
+  escalate_to: "Qwen2.5-7B-Instruct"
+
+paths:
+  cache_dir: cache
+  results_dir: results/phase0
+
+wandb:
+  mode: disabled
+  project: xling-manifolds
+  entity: null
