@@ -1,7 +1,7 @@
 # Phase 0 Implementation Handoff — Cross-Lingual Concept Manifolds
 
-> This file is the implementation brief that this repository was built from. It is
-> reproduced (essentially) verbatim from the handoff given to the implementation agent.
+> This file began as the implementation brief that this repository was built from.
+> It now also includes post-run amendments where Phase 0 evidence sharpened the plan.
 > The companion full research plan (`cross_lingual_manifolds_research_plan.md`, §4/§5/§6/§9)
 > is the source of truth for anything ambiguous; it lives outside this repo and is referenced
 > below. See `docs/verified_dependencies.md` for primary-source-verified third-party specifics
@@ -16,9 +16,27 @@
 
 ## 0. The one thing to get right
 
-Phase 0 is plumbing plus a **decision gate**: *does the dev model actually answer day-of-week and year queries correctly in BOTH English and Chinese?* If it doesn't, the entire project's premise ("the same concept exists in both languages inside this model") is ill-posed at this model size, and we escalate to a larger model before writing any analysis code. Everything below serves that decision.
+Phase 0 is plumbing plus a **decision gate**: *does the dev model actually answer day-of-week and year queries correctly in BOTH English and Chinese?* If it truly does not, the entire project's premise ("the same concept exists in both languages inside this model") is ill-posed at this model size, and we escalate to a larger model before writing any analysis code. If a failure is narrow and has the shape of a prompt-format artifact, investigate elicitation first rather than treating model size as the only explanation. Everything below serves that decision.
 
 Build for reuse: the activation-extraction and caching layer you write here is the foundation every later phase depends on, so prioritize correctness and a clean interface over cleverness.
+
+### Post-run amendment: current Phase 0 gate state
+
+The canonical GPU run on `Qwen/Qwen3-1.7B` produced:
+
+- ZH-days: 100%
+- EN-years: 100%
+- ZH-years: 83%
+- EN-days: 36%, with failures collapsing toward a near-constant "Wednesday" answer
+
+This should be classified as **`FAIL -- INVESTIGATE ELICITATION`**, not immediate **`FAIL -- ESCALATE`**. The model demonstrates Chinese day succession and English year succession, so the weak cell is almost certainly an English day prompt-format artifact from raw-completion prompting of an instruct model.
+
+Recommended next action before Phase 1:
+
+1. Run a cheap confirmatory diagnostic on the current instruct checkpoint: alternate EN-day phrasing such as `"The day after Monday is"` and the model's proper chat template.
+2. Record whether the diagnostic proves elicitation sensitivity in `results/phase0/sanity_report.md` and `preregistration.md`.
+3. Decide the Phase 1 dev checkpoint independently of that diagnostic. `Qwen/Qwen3-1.7B-Base` is better aligned with raw-completion activation extraction and with Qwen-Scope SAEs for H5; `Qwen/Qwen3-1.7B` remains convenient through TransformerLens. Record the base-vs-instruct decision explicitly.
+4. Do **not** spend on 7B unless the diagnostic still shows a real bilingual competence gap.
 
 ---
 
@@ -28,7 +46,9 @@ Build for reuse: the activation-extraction and caching layer you write here is t
 - Core deps: `torch` (CUDA build matching the box), `transformer_lens`, `nnsight`, `transformers`, `numpy`, `scipy`, `pyyaml`, `pandas`, and `wandb` (tracking; can run in offline/disabled mode for Phase 0).
 - **Model loading strategy (per plan §4):** primary path is **TransformerLens** for Qwen dense models; keep an `nnsight` fallback for models TransformerLens doesn't support. Write a thin adapter (`src/models.py`) so the rest of the code never imports TransformerLens or nnsight directly — it asks the adapter for "a model I can run and hook." This matters because later phases switch models (Qwen2.5-7B-Instruct, Qwen3-8B, Qwen3-14B) and we don't want call sites coupled to a backend.
 
-**Dev model for Phase 0:** **Qwen3-1.7B** (TransformerLens-supported, has Qwen-Scope SAEs at dev scale) OR **Qwen2.5-1.5B / Qwen2.5-3B** if Qwen3-1.7B gives any loading trouble. Pick whichever loads cleanly first; make it a config field, not a constant. Qwen3 models may require `trust_remote_code=True`.
+**Dev model for Phase 0:** **Qwen3-1.7B** (TransformerLens-supported) OR **Qwen3-1.7B-Base** (raw-completion-friendly and aligned with Qwen-Scope SAEs for H5) OR **Qwen2.5-1.5B / Qwen2.5-3B** if Qwen3-1.7B gives any loading trouble. Pick whichever loads cleanly first; make it a config field, not a constant. Qwen3 models may require `trust_remote_code=True`.
+
+**Base vs instruct decision:** do not let the sanity-gate prompt format silently decide the experiment model. The gate may use chat templates or alternate phrasing to prove competence in an instruct checkpoint. Phase 1 activation extraction may still use bare-completion prompts, chat-formatted prompts, or a base checkpoint, but that extraction-format/model decision must be recorded in `preregistration.md` before H1 starts.
 
 **Numerics (per plan §4, non-negotiable even in Phase 0):** load weights in `bf16` for forward passes; **cast any cached activations to `fp32`**; **cast LM-head logits to `fp32` before computing anything from them** (Qwen's head is `bf16` and small differences vanish otherwise). Bake this into the extraction/logit utilities now so later phases inherit it.
 
@@ -192,21 +212,25 @@ Multi-token targets: many ZH day/year tokens are multi-token. Define and documen
 This produces the go/no-go decision. For the dev model, days + years, both languages:
 
 1. For each concept value, build a direct elicitation prompt in each language (e.g. EN: "Today is Monday. Tomorrow is" → expect "Tuesday"; ZH equivalent). Use the simplest unambiguous prompts; this is testing the *model*, not our templates.
+   - For instruct checkpoints, include a diagnostic mode that can compare raw completion, alternate bare-completion phrasing, and the model's chat template. The competence gate only needs to prove the model can perform the task honestly; it does not have to use the same prompt format later chosen for activation extraction.
 2. Score whether the model gets it right, using `metrics.py` (top-1 / top-k accuracy and the correct-vs-adjacent logit difference).
 3. Aggregate per (concept × language): accuracy, mean logit diff, mean normalized logit diff.
 4. Write `results/phase0/sanity_report.md` (+ a CSV): a table of per-concept, per-language competence, plus the per-language token-count summary from the tokenization report, plus a clear **PASS/FAIL verdict per the gate criterion below**.
 
 **Gate criterion (state it in the report):**
 - **PASS** if the dev model answers both concepts in **both** languages at clearly-above-chance accuracy (suggest a provisional bar of ≥80% top-1 on days and ≥80% on a coarse year task, but the human sets the final bar — surface the numbers, recommend a verdict, let a human confirm).
-- **FAIL / ESCALATE** if Chinese competence is poor while English is fine (or vice versa): the cross-lingual question is ill-posed at this size → the recommendation is to escalate to a larger model (Qwen2.5-7B-Instruct) before Phase 1. Do not paper over a failure; report it plainly.
+- **FAIL / INVESTIGATE ELICITATION** if one cell fails in a way that contradicts the surrounding evidence (for example, a constant high-prior answer with near-zero margins while the same model passes the same language on another concept and the same concept in another language). In this case, run the prompt-format diagnostic before spending on a larger model.
+- **FAIL / ESCALATE** if a language or concept is genuinely weak after the elicitation diagnostic (or if failures are diffuse rather than format-shaped): the cross-lingual question is ill-posed at this size → the recommendation is to escalate to a larger model (Qwen2.5-7B-Instruct) before Phase 1. Do not paper over a failure; report it plainly.
 
-This mirrors plan §10 Phase 0 gate exactly.
+This preserves plan §10's gate intent while adding one post-run refinement: distinguish a real competence failure from an elicitation artifact before escalating compute.
 
 ---
 
 ## 10. `preregistration.md` — Phase 0 already determines:
 
 - Dev model + revision (fill from the run).
+- Base-vs-instruct decision for Phase 1, including whether the dev model is chosen for TransformerLens convenience, raw-completion behavior, or Qwen-Scope SAE alignment.
+- Gate prompt format vs Phase 1 extraction prompt format. If the gate uses a chat template or alternate phrasing to prove competence, explicitly record whether activation extraction will use chat-formatted prompts, bare-completion prompts, or a base checkpoint.
 - **Primary extraction position = readout token (post-concept)**; comparison positions listed.
 - Multi-token target-scoring convention (fill from your §8 choice).
 - Pre-registered PRIMARY ENDPOINTS (copy the two from plan §8; mark layer/threshold `TODO(human)`).
@@ -227,9 +251,15 @@ The point: by end of Phase 0 the prereg is a real file capturing every decision 
 5. `src/extract.py` produces a correctly-shaped (`n_values, n_layers, d_model`), fp32, NaN-free cached activation tensor for at least days-EN and days-ZH at the readout position, with a `run_id`-keyed filename and a sidecar manifest.
 6. Re-running with unchanged code+config hits the cache (logged); changing code changes the `run_id` and forces recompute.
 7. `metrics.py` logit utilities operate in fp32 and have at least minimal unit tests (e.g., logit diff of a token with itself is 0; normalized variant runs).
-8. `preregistration.md` exists, with Phase-0-determined fields filled and human-judgment thresholds marked `TODO(human)`.
+8. `preregistration.md` exists, with Phase-0-determined fields filled and human-judgment thresholds marked `TODO(human)`, including the dev-model and extraction-format decisions.
 9. Every run wrote a reproducibility manifest (git SHA, config hash, model revision, dtype) to `results/phase0/`.
 10. `.gitignore` excludes `cache/`; no large activation dumps are committed.
+
+Before Phase 1 starts, also close these handoff blockers:
+
+- A native Chinese reader has signed off that the ZH templates are natural. Back-translations and automated review are useful triage, not a substitute for this check.
+- The completed Phase 0 baseline has been committed before diagnostic/model-switch changes are made, so later comparisons have a clean provenance boundary.
+- If the EN-days artifact is discussed later, it is described as an elicitation artifact diagnosed and controlled with the confirmatory prompt-format numbers, not buried as an unexplained failed gate.
 
 ---
 

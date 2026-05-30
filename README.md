@@ -14,11 +14,13 @@ alignment / steering / patching / SAE analysis (those are Phases 1–5; see `PHA
 The gate is produced by `src/sanity.py` → `results/phase0/sanity_report.md`.
 
 > **Phase 0 result (Qwen3-1.7B, GPU bf16 run):** ZH-days 100%, EN-years 100%, ZH-years 83%, but
-> **EN-days 36%** (a constant "Wednesday" prediction). Since the model is perfect on English-years
-> and Chinese-days, this is an **English-elicitation artifact** (raw completion of an *instruct*
-> model), not a capacity limit. **Recommendation: do NOT escalate to 7B yet** — fix the EN day
-> elicitation (chat template / alternate phrasing / `Qwen3-1.7B-Base`) and re-run. See the
-> Interpretation section of `results/phase0/sanity_report.md`. *(Human decision per handoff §13.)*
+> **EN-days 36%** (a constant "Wednesday" prediction). A follow-up diagnostic (`src/diagnose.py`)
+> **demonstrated** this is an **English-elicitation artifact**, not a capacity limit: on the same
+> instruct model the native **chat template recovers EN-days to 100%/100%** (raw-completion 36%,
+> alt-phrasing 43–71%) — open-vocab, it predicts the exact successor for all 7 days. **Do NOT
+> escalate to 7B.** See `results/phase0/elicitation_diagnostic.md`. The Phase-1 dev-model /
+> extraction-format choice (instruct vs `Qwen3-1.7B-Base`) is a recorded `TODO(human)` in
+> `preregistration.md` §1.
 
 ## Layout
 

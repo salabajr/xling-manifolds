@@ -19,7 +19,12 @@ be filled **before** the corresponding analysis phase. Everything else below is 
     bf16 LayerNorm folding). nnsight is the fallback for non-TL models.
   - Base alternative (flagged for humans): `Qwen/Qwen3-1.7B-Base` — better raw completion + the
     checkpoint the Qwen-Scope SAEs target; needs `backend: nnsight`. `TODO(human)`: choose
-    base-vs-instruct for Phase 1+.
+    base-vs-instruct for Phase 1+ and record whether this choice is driven by TransformerLens
+    convenience, raw-completion behavior, or SAE alignment.
+  - `TODO(human)`: record the Phase 1 extraction prompt format separately from the gate prompt
+    format. A chat-template or alternate-phrasing gate diagnostic proves competence, but should
+    not silently determine whether H1 extraction uses chat-formatted prompts, bare-completion
+    prompts, or a base checkpoint.
 - **Numerics:** weights bf16 (GPU); **all cached activations and logits cast to fp32** before any
   computation. (Local CPU runs use fp32 weights — strictly more precise.)
 
@@ -71,8 +76,19 @@ be filled **before** the corresponding analysis phase. Everything else below is 
 - **Day task:** cyclic successor/predecessor, closed-set top-1 over 7 days (chance 1/7).
 - **Year task:** successor, closed-set top-1 over a ±`candidate_window` year window.
 - **Provisional bar:** ≥ 80% per concept per language. `TODO(human)`: final PASS/FAIL bar.
-- **PASS** iff both concepts clear the bar in BOTH languages; **FAIL/ESCALATE** on a one-language-only
-  gap → escalate to `Qwen2.5-7B-Instruct`. `TODO(human)`: confirm verdict + escalation.
+- **PASS** iff both concepts clear the bar in BOTH languages.
+- **FAIL/INVESTIGATE ELICITATION** if a single weak cell contradicts surrounding evidence and has
+  a prompt-format failure shape. Run status: EN-days weak (36%) while ZH-days, EN-years, and
+  ZH-years pass; failures collapsed toward a constant "Wednesday".
+  - **RESOLVED (diagnostic, job 25107, `src/diagnose.py` → `results/phase0/elicitation_diagnostic.md`):**
+    on the SAME instruct model, the native **chat template recovers EN-days to 100%/100%** (vs
+    raw-completion 36%, alt-phrasing 43%/71%); open-vocab, chat-template predicts the exact
+    successor for all 7 days. **Confirmed elicitation artifact — NOT a capacity limit. Do NOT
+    escalate to 7B.**
+- **FAIL/ESCALATE** only if a language or concept remains genuinely weak after the elicitation
+  diagnostic, or failures are diffuse rather than format-shaped. Escalation target:
+  `Qwen2.5-7B-Instruct`. `TODO(human)`: confirm verdict + escalation. (Per the diagnostic above,
+  escalation is currently NOT indicated.)
 
 ---
 

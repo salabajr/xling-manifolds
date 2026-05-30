@@ -84,3 +84,20 @@ Re-run the gate; EN-days should then match the other three cells. Only escalate 
 _Note: the `span-end straddle` warnings during this run are expected for ZH templates where the
 value's last char BPE-merges with the following char (e.g. `星期一是…`). They affect only the
 `last_concept`/`span_mean` **comparison** positions, never the **primary** readout position._
+
+## Elicitation diagnostic — RESOLVED (job 25107, `src/diagnose.py`)
+
+The hypothesis above is now **demonstrated**, not assumed. Re-testing EN-day succession on the
+**same instruct model** under three elicitation modes (`results/phase0/elicitation_diagnostic.md`):
+
+| mode | tomorrow | yesterday |
+|---|---|---|
+| raw_baseline (the gate prompt) | 28.6% | 42.9% |
+| alt_phrasing (`"The day after X is"`) | 42.9% | 71.4% |
+| **chat_template** (native instruct format) | **100.0%** | **100.0%** |
+
+Open-vocabulary (not even closed-set), `chat_template` predicts the exact correct successor for **all
+7 days**; `raw_baseline` collapses to "Wednesday"/"which" and `alt_phrasing` to "what". **Verdict:
+ELICITATION CONFIRMED** — the EN-days weakness was a raw-completion-of-an-instruct-model artifact.
+The model knows English day-of-week succession. **Do NOT escalate to 7B.** The base-vs-instruct /
+extraction-format decision for Phase 1 is recorded as `TODO(human)` in `preregistration.md` §1.
