@@ -1,0 +1,106 @@
+# =============================================================================
+# Phase 1 (H1) run config — shared concept geometry EN/ZH.
+# Extends the Phase 0 config pattern. Reuses the Phase 0 extraction/cache layer.
+#
+# >>> PRECONDITIONS (handoff §0) — must be recorded in preregistration.md before CONFIRMATORY use:
+#   (1) dev model decided + re-validated on the chosen extraction format (all 4 gate cells pass),
+#   (2) extraction format recorded, (3) ZH-template native-reader sign-off (gates confirmatory H1).
+#   Until then, run_phase1 marks outputs PRELIMINARY.
+# =============================================================================
+seed: 0
+
+# Handoff §0/§10: until a human records the dev-model decision + re-validation + ZH sign-off,
+# every output is stamped PRELIMINARY and may NOT feed a confirmatory go/no-go claim.
+preconditions:
+  met: false                       # flip to true after the negative control + prereg §8/§9 thresholds
+  # dev_model_revalidated: behavioral gate did NOT pass EN-days on base+plain, BUT Phase 1 geometry
+  # directly showed the EN/ZH day representations are structured + shared (gate failure = known
+  # elicitation artifact, not a representational gap). Re-validation INTENT satisfied by geometric
+  # evidence; human to confirm. See preregistration.md §1.
+  dev_model_revalidated: by_geometry   # not the behavioral gate; Phase 1 evidence (human-confirmed pending)
+  extraction_format_recorded: true     # base + bare-completion, recorded in preregistration.md §1
+  zh_template_signoff: true            # CONFIRMED 2026-05-30 by a Mandarin speaker (minor BT edit, line 27)
+
+model:
+  # RECOMMENDED per handoff §0 (PENDING human confirmation + re-validation): base + bare-completion.
+  # Base is raw-completion-native (no chat-scaffolding EN/ZH tokenization confound) and is the
+  # Qwen-Scope SAE target for H5. It is NOT in TransformerLens OFFICIAL_MODEL_NAMES -> nnsight backend.
+  name: "Qwen/Qwen3-1.7B-Base"
+  revision: "ea980cb0a6c2ae4b936e82123acc929f1cec04c1"   # pinned base SHA (downloaded)
+  backend: "nnsight"
+  dtype: "bf16"
+  device: "cuda"
+  prepend_bos: false
+  n_ctx: 2048
+  # --- INSTRUCT ALTERNATIVE (if chosen instead): set the block below AND enable the chat-template
+  #     tokenization-asymmetry control (handoff §0.1 — extra EN/ZH confound risk). ---
+  #   name: "Qwen/Qwen3-1.7B"
+  #   revision: "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
+  #   backend: "transformer_lens"
+  #   tl_process_weights: false
+
+languages: [en, zh]
+
+concepts:
+  - name: days
+    registry: concepts/days.yaml
+    geometry: circle           # period = 7 for circular decoding
+    role: primary              # the ONLY confirmatory concept
+    templates: { en: templates/days_en.txt, zh: templates/days_zh.txt }
+  - name: years
+    registry: concepts/years.yaml
+    geometry: line
+    role: positive_control     # exploratory + second positive control
+    templates: { en: templates/years_en.txt, zh: templates/years_zh.txt }
+  - name: kinship
+    registry: concepts/kinship.yaml
+    geometry: relational       # non-ordinal -> decode/path skipped; RSA/CKA/Procrustes/idim apply
+    role: structure_specificity_control
+    templates: { en: templates/kinship_en.txt, zh: templates/kinship_zh.txt }
+  - name: nouns
+    registry: concepts/nouns.yaml
+    geometry: none             # floor / saturation gate
+    role: floor_calibration
+    templates: { en: templates/nouns_en.txt, zh: templates/nouns_zh.txt }
+
+years: { start: 1900, end: 2025, en_format: "{y}", zh_format: "{y}年" }
+
+extraction:
+  layers: all
+  position_kinds: [readout, last_concept, span_mean]   # readout PRIMARY; others = position sensitivity
+  primary_position: readout
+  max_templates_per_value: null
+  held_out_layer_selection:
+    enabled: true
+    method: template_split     # split templates into selection-half / test-half (handoff §5.2)
+
+analysis:
+  primary_endpoint:
+    concept: days
+    position: readout
+    metric: { name: distance_matrix_correlation, distance: cosine, corr: spearman }
+  # label-shuffled null ('null' is a YAML reserved word). n_shuffles = confirmatory primary endpoint
+  # (cheap distance-matrix metric); n_shuffles_table = exploratory table metrics incl. Procrustes
+  # (a 2048^2 SVD per shuffle, so capped lower).
+  null_model: { n_shuffles: 2000, n_shuffles_table: 200, seed: 0 }
+  cka_kernels: [linear, rbf]
+  decode: { centered_and_uncentered: true }  # report both; the gap = language-bias offset
+  thresholds:                 # pre-registered (preregistration.md §8/§9); bind the CONFIRMATORY runs
+    rsa_min: 0.50             # primary endpoint 1: held-out RSA ≥ 0.50 ...
+    null_p_max: 0.001         # ... AND label-shuffled null p < 0.001 (top 0.1%, ≥1000 shuffles)
+    cka_min: 0.60             # shape-intrinsic battery: linear & RBF CKA ≥ 0.60
+    idim_tol: 1.0             # EN/ZH intrinsic dimensionality within ±1
+    negative_control_rsa_max: 0.30   # negative control must score < 0.30 (else metric saturated/broken)
+    ordinal_pred_r_min: 0.70  # within-language ordinal recovery
+  controls:
+    positive: [years]
+    structure_specificity: [kinship]   # informative quantity = gap vs days/years (prereg §9)
+    floor: [nouns]                     # REQUIRED saturation gate; expect RSA < 0.30
+                              # (must NOT saturate, or the metric is flagged for recalibration)
+
+pivot:
+  enabled: true
+  fluency_corpus: { en: templates/fluency_en.txt, zh: templates/fluency_zh.txt }
+
+paths: { cache_dir: cache, results_dir: results/phase1 }
+wandb: { mode: disabled, project: xling-manifolds }

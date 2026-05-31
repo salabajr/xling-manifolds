@@ -1,0 +1,15 @@
+# EN templates for the `kinship` structure-specificity control. {value} = a relative (e.g. "older
+# brother", "father"). Text after {value} gives a clean readout token. Note EN values are multi-token
+# for siblings ("older brother") where ZH is a single word — the documented granularity asymmetry.
+My {value} called me this morning.
+I visited my {value} last weekend.
+The photo on the desk is of my {value}.
+She introduced me to her {value} at the party.
+My {value} lives in another city now.
+We celebrated my {value} with a small dinner.
+He looks a lot like my {value}, people say.
+My {value} taught me how to cook rice.
+I borrowed a jacket from my {value} yesterday.
+Every summer we visit my {value} by the sea.
+My {value} works at the hospital downtown.
+That handwritten note was from my {value}.

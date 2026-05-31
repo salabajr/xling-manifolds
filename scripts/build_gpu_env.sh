@@ -14,7 +14,7 @@ conda create -p "$ENV" python=3.11 pip -y
 "$ENV/bin/pip" install --no-input torch --index-url https://download.pytorch.org/whl/cu124
 "$ENV/bin/pip" install --no-input \
   "transformers>=4.51" tokenizers accelerate safetensors huggingface_hub \
-  numpy scipy pyyaml pandas wandb einops jaxtyping transformer_lens nnsight pytest
+  numpy scipy pyyaml pandas wandb einops jaxtyping transformer_lens nnsight pytest matplotlib
 "$ENV/bin/python" -c "import torch, transformer_lens, transformers; \
   print('torch', torch.__version__, 'cuda_build', torch.version.cuda); \
   print('transformer_lens', __import__('importlib.metadata',fromlist=['version']).version('transformer-lens'))"

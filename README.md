@@ -123,8 +123,9 @@ silently resolve them:
    a human sets the real threshold.
 2. **One-language-only competence.** If the model is fluent in EN but not ZH (or vice versa),
    the cross-lingual question is ill-posed → escalate to `Qwen2.5-7B-Instruct` before Phase 1.
-3. **Chinese template naturalness.** `templates/*_zh.txt` carry per-line back-translations; a
-   Chinese reader must review them before Phase 1 (awkward ZH deflates later alignment).
+3. **Chinese template naturalness.** ✅ CLEARED 2026-05-30 — a Mandarin speaker reviewed
+   `templates/*_zh.txt` (back-translations) and confirmed naturalness (one minor BT edit, days_zh
+   line 27). This was the gate on confirmatory H1 claims.
 4. **Base vs instruct dev model.** `Qwen/Qwen3-1.7B` (instruct) is the configured default and is
    TransformerLens-supported. `Qwen/Qwen3-1.7B-Base` is better for raw completion and is the
    checkpoint the Qwen-Scope SAEs (Phase 5) target — but it needs `backend: nnsight`.

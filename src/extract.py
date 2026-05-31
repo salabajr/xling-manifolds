@@ -125,11 +125,12 @@ def extract_concept_activations(
 # Cache
 # ---------------------------------------------------------------------------------------------
 def cache_paths(cfg: dict, concept: str, language: str, position_kind: str,
-                run_id: str | None = None) -> tuple[Path, Path]:
+                run_id: str | None = None, tag: str | None = None) -> tuple[Path, Path]:
     run_id = run_id or compute_run_id(cfg)  # compute once in the caller and thread it in
     cdir = resolve_path(cfg["paths"]["cache_dir"]) / run_id
     cdir.mkdir(parents=True, exist_ok=True)
-    base = cdir / f"{concept}_{language}_{position_kind}"
+    name = f"{concept}_{language}_{position_kind}" + (f"_{tag}" if tag else "")
+    base = cdir / name
     return base.with_suffix(".pt"), base.with_suffix(".meta.json")
 
 
@@ -147,10 +148,10 @@ def _atomic_write_text(text: str, path: Path):
 
 def load_or_extract(
     model_handle, cfg: dict, registry: tk.Registry, language: str, position_kind: str,
-    layers: Sequence[int], templates: list[str],
+    layers: Sequence[int], templates: list[str], tag: str | None = None,
 ) -> dict:
     run_id = compute_run_id(cfg)
-    tpath, mpath = cache_paths(cfg, registry.concept, language, position_kind, run_id=run_id)
+    tpath, mpath = cache_paths(cfg, registry.concept, language, position_kind, run_id=run_id, tag=tag)
     expected_shape = (len(registry.values), len(list(layers)), model_handle.d_model)
 
     if tpath.exists() and mpath.exists():
@@ -183,6 +184,7 @@ def load_or_extract(
         "concept": registry.concept,
         "language": language,
         "position_kind": position_kind,
+        "tag": tag,
         "shape": list(tensor.shape),
         "dtype": str(tensor.dtype),
         "layers": [int(l) for l in layers],

@@ -1,0 +1,143 @@
+{
+  "run_kind": "phase1",
+  "timestamp_utc": "2026-05-31T03:26:11.923558+00:00",
+  "run_id": "wt367b3363d7_ff617ac5ad98",
+  "git_sha": "9a43cfcdba98c8d6f86b5113bbf07290467100e1",
+  "git_sha_short": "9a43cfcd",
+  "source_hash": "367b3363d7",
+  "config_hash": "ff617ac5ad98",
+  "config_path": "/p0/user/nathanwei/xling-manifolds/configs/phase1_dev.yaml",
+  "model": {
+    "name": "Qwen/Qwen3-1.7B-Base",
+    "revision": "ea980cb0a6c2ae4b936e82123acc929f1cec04c1",
+    "backend": "nnsight",
+    "dtype": "bf16",
+    "device": "cuda",
+    "prepend_bos": false,
+    "n_layers": 28,
+    "d_model": 2048,
+    "d_vocab": 151936
+  },
+  "library_versions": {
+    "python": "3.11.15",
+    "torch": "2.6.0+cu124",
+    "transformers": "5.9.0",
+    "transformer_lens": "3.3.0",
+    "nnsight": "0.7.0",
+    "numpy": "2.4.6"
+  },
+  "resolved_config": {
+    "seed": 0,
+    "preconditions": {
+      "met": false,
+      "dev_model_revalidated": false,
+      "extraction_format_recorded": false,
+      "zh_template_signoff": false
+    },
+    "model": {
+      "name": "Qwen/Qwen3-1.7B-Base",
+      "revision": "ea980cb0a6c2ae4b936e82123acc929f1cec04c1",
+      "backend": "nnsight",
+      "dtype": "bf16",
+      "device": "cuda",
+      "prepend_bos": false,
+      "n_ctx": 2048
+    },
+    "languages": [
+      "en",
+      "zh"
+    ],
+    "concepts": [
+      {
+        "name": "days",
+        "registry": "concepts/days.yaml",
+        "geometry": "circle",
+        "role": "primary",
+        "templates": {
+          "en": "templates/days_en.txt",
+          "zh": "templates/days_zh.txt"
+        }
+      },
+      {
+        "name": "years",
+        "registry": "concepts/years.yaml",
+        "geometry": "line",
+        "role": "positive_control",
+        "templates": {
+          "en": "templates/years_en.txt",
+          "zh": "templates/years_zh.txt"
+        }
+      }
+    ],
+    "years": {
+      "start": 1900,
+      "end": 2025,
+      "en_format": "{y}",
+      "zh_format": "{y}年"
+    },
+    "extraction": {
+      "layers": "all",
+      "position_kinds": [
+        "readout",
+        "last_concept",
+        "span_mean"
+      ],
+      "primary_position": "readout",
+      "max_templates_per_value": null,
+      "held_out_layer_selection": {
+        "enabled": true,
+        "method": "template_split"
+      }
+    },
+    "analysis": {
+      "primary_endpoint": {
+        "concept": "days",
+        "position": "readout",
+        "metric": {
+          "name": "distance_matrix_correlation",
+          "distance": "cosine",
+          "corr": "spearman"
+        }
+      },
+      "null_model": {
+        "n_shuffles": 2000,
+        "n_shuffles_table": 200,
+        "seed": 0
+      },
+      "cka_kernels": [
+        "linear",
+        "rbf"
+      ],
+      "decode": {
+        "centered_and_uncentered": true
+      },
+      "controls": {
+        "positive": [
+          "years"
+        ],
+        "negative": null
+      }
+    },
+    "pivot": {
+      "enabled": true,
+      "fluency_corpus": {
+        "en": "templates/fluency_en.txt",
+        "zh": "templates/fluency_zh.txt"
+      }
+    },
+    "paths": {
+      "cache_dir": "cache",
+      "results_dir": "results/phase1"
+    },
+    "wandb": {
+      "mode": "disabled",
+      "project": "xling-manifolds"
+    }
+  },
+  "extra": {
+    "verdict": "PRELIMINARY — GO (with framing note)",
+    "peak_layer": 18,
+    "primary_test_r": 0.6571428571428571,
+    "preconditions_met": false
+  }
+}

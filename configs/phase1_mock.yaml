@@ -1,0 +1,59 @@
+# Offline integration test for the Phase 1 pipeline — mock backend, no downloads/GPU.
+# Exercises extraction(splits/tags) -> align metrics -> decode -> path -> null -> pivot -> figures
+# -> h1_report/h1_metrics. Numbers are MEANINGLESS (random mock weights); this proves the plumbing.
+seed: 0
+
+preconditions: { met: false, dev_model_revalidated: false, extraction_format_recorded: false, zh_template_signoff: false }
+
+model: { name: mock, backend: mock, dtype: fp32, device: cpu, prepend_bos: false, mock_n_layers: 6, mock_d_model: 24 }
+
+languages: [en, zh]
+
+concepts:
+  - name: days
+    registry: concepts/days.yaml
+    geometry: circle
+    role: primary
+    templates: { en: templates/days_en.txt, zh: templates/days_zh.txt }
+  - name: years
+    registry: concepts/years.yaml
+    geometry: line
+    role: positive_control
+    templates: { en: templates/years_en.txt, zh: templates/years_zh.txt }
+  - name: kinship
+    registry: concepts/kinship.yaml
+    geometry: relational
+    role: structure_specificity_control
+    templates: { en: templates/kinship_en.txt, zh: templates/kinship_zh.txt }
+  - name: nouns
+    registry: concepts/nouns.yaml
+    geometry: none
+    role: floor_calibration
+    templates: { en: templates/nouns_en.txt, zh: templates/nouns_zh.txt }
+
+years: { start: 1990, end: 2010, en_format: "{y}", zh_format: "{y}年" }   # small range for a fast test
+
+extraction:
+  layers: all
+  position_kinds: [readout, last_concept, span_mean]
+  primary_position: readout
+  max_templates_per_value: 4
+  held_out_layer_selection: { enabled: true, method: template_split }
+
+analysis:
+  primary_endpoint:
+    concept: days
+    position: readout
+    metric: { name: distance_matrix_correlation, distance: cosine, corr: spearman }
+  null_model: { n_shuffles: 100, n_shuffles_table: 50, seed: 0 }   # 'null' is a YAML reserved word
+  cka_kernels: [linear, rbf]
+  decode: { centered_and_uncentered: true }
+  thresholds: { rsa_min: 0.50, null_p_max: 0.001, cka_min: 0.60, idim_tol: 1.0, negative_control_rsa_max: 0.30, ordinal_pred_r_min: 0.70 }
+  controls: { positive: [years], negative: null }
+
+pivot:
+  enabled: true
+  fluency_corpus: { en: templates/fluency_en.txt, zh: templates/fluency_zh.txt }
+
+paths: { cache_dir: cache, results_dir: results/phase1_mock }
+wandb: { mode: disabled, project: xling-manifolds }

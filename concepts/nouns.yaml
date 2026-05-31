@@ -1,0 +1,18 @@
+# nouns concept — FLOOR / saturation-gate control (REQUIRED).
+# Arbitrary unrelated CONCRETE nouns (distinct semantic fields), index-matched EN<->ZH 1:1. No shared
+# ordinal/relational structure. Expectation: alignment NEAR-NULL. This is the saturation gate: if the
+# metric scores these high, it spuriously aligns unstructured vocabulary and is broken. (See prereg §9.)
+concept: nouns
+geometry: none              # no ordinal structure -> decode/path skipped; RSA/CKA/Procrustes/idim apply
+role: floor_calibration
+values:
+  - { id: table,    index: 0, en: "table",    zh: "桌子" }
+  - { id: river,    index: 1, en: "river",    zh: "河流" }
+  - { id: mountain, index: 2, en: "mountain", zh: "山" }
+  - { id: window,   index: 3, en: "window",   zh: "窗户" }
+  - { id: bread,    index: 4, en: "bread",    zh: "面包" }
+  - { id: letter,   index: 5, en: "letter",   zh: "信" }
+  - { id: garden,   index: 6, en: "garden",   zh: "花园" }
+  - { id: clock,    index: 7, en: "clock",    zh: "钟" }
+  - { id: mirror,   index: 8, en: "mirror",   zh: "镜子" }
+  - { id: bridge,   index: 9, en: "bridge",   zh: "桥" }

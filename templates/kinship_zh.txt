@@ -1,0 +1,27 @@
+# ZH templates for the `kinship` structure-specificity control. {value} = a relative (哥哥/爸爸/…),
+# a single word in ZH. Each line has a "# BT:" back-translation for the native-reader loop.
+# >>> HUMAN-GATED: a Chinese reader confirms naturalness (same loop as days/years). <<<
+我{value}今天早上给我打了电话。
+# BT: My {value} called me this morning.
+上周末我去看了我{value}。
+# BT: I visited my {value} last weekend.
+桌上的那张照片是我{value}的。
+# BT: The photo on the desk is of my {value}.
+在派对上，她把我介绍给了她{value}。
+# BT: At the party, she introduced me to her {value}.
+我{value}现在住在另一个城市。
+# BT: My {value} now lives in another city.
+我们用一顿简单的晚餐为我{value}庆祝。
+# BT: We celebrated my {value} with a simple dinner.
+大家都说他长得很像我{value}。
+# BT: Everyone says he looks a lot like my {value}.
+我{value}教过我怎么煮饭。
+# BT: My {value} taught me how to cook rice.
+昨天我向我{value}借了一件外套。
+# BT: Yesterday I borrowed a jacket from my {value}.
+每年夏天我们都去海边看我{value}。
+# BT: Every summer we visit my {value} by the sea.
+我{value}在市中心的医院工作。
+# BT: My {value} works at the hospital downtown.
+那张手写的便条是我{value}留的。
+# BT: That handwritten note was from my {value}.

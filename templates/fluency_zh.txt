@@ -1,0 +1,13 @@
+# Small held-out ZH corpus for per-language fluency (perplexity) in the pivot analysis.
+# Natural Mandarin, deliberately NOT about days/years (no concept leakage). One sentence per line.
+# >>> HUMAN-GATED: a Chinese reader should confirm naturalness alongside templates/*_zh.txt. <<<
+河水静静地流过古老的石桥。
+她打开窗户，让清晨凉爽的空气进来。
+科学家仔细测量了水的温度。
+一只灰色的小猫睡在温暖的木地板上。
+图书馆里很安静，只有翻书的声音。
+他把茶缓缓倒进薄薄的陶瓷杯里。
+群山在灰白的暮色中显得格外陡峭。
+孩子们笑着，明亮的风筝越飞越高。
+一条狭窄的小路蜿蜒穿过茂密的森林。
+集市上挤满了买新鲜蔬菜的人。

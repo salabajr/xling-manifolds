@@ -1,0 +1,23 @@
+# ZH templates for the `nouns` floor control. {value} = an arbitrary concrete noun (桌子/河流/…).
+# Classifier-free so they fit any concrete noun. "# BT:" back-translations for the native-reader loop.
+# >>> HUMAN-GATED: a Chinese reader confirms naturalness (same loop as days/years). <<<
+会议上他提到了{value}。
+# BT: He mentioned the {value} during the meeting.
+她指着{value}笑了。
+# BT: She pointed at the {value} and smiled.
+我一进门就注意到了{value}。
+# BT: I noticed the {value} as soon as I walked in.
+昨晚{value}出现在我的梦里。
+# BT: The {value} appeared in my dream last night.
+他们谈论了{value}好一会儿。
+# BT: They talked about the {value} for a while.
+那张旧照片里有{value}。
+# BT: There was a {value} in the old photograph.
+我们完全忘了{value}。
+# BT: We had completely forgotten about the {value}.
+说来奇怪，故事是从{value}开始的。
+# BT: Oddly enough, the story began with a {value}.
+他在一张纸片上画了{value}。
+# BT: He sketched the {value} on a scrap of paper.
+后来谁也没记起{value}。
+# BT: Nobody remembered the {value} afterward.

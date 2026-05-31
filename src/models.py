@@ -325,6 +325,17 @@ class NNsightHandle(_HFTokenizerMixin, ModelHandle):
         # Qwen/Llama HF tree mirrored by nnsight's Envoy: <lm>.model.layers[i]
         return self.model.model.layers[i]
 
+    @staticmethod
+    def _to_seq_d(obj):
+        """Normalize a saved nnsight layer/lm_head output to ``[seq, feat]`` (drop batch).
+
+        Robust to nnsight version differences: a HF decoder layer's ``.output`` may be a tuple
+        ``(hidden_states, ...)`` OR (nnsight ≥0.7) the bare hidden-states tensor; and it carries a
+        leading batch dim. We de-tuple if needed, cast fp32→cpu, then drop the (size-1) batch dim."""
+        t = obj[0] if isinstance(obj, (tuple, list)) else obj
+        t = t.detach().float().cpu()  # detach: nnsight traces keep grad, which breaks .numpy() downstream
+        return t[0] if t.dim() == 3 else t  # [batch, seq, feat] -> [seq, feat]
+
     def _forward_ids(self, ids, layers, want_logits):
         import torch
 
@@ -333,10 +344,10 @@ class NNsightHandle(_HFTokenizerMixin, ModelHandle):
         saved = {}
         with self.model.trace({"input_ids": ids_t, "attention_mask": attn}):
             for l in layers:
-                saved[int(l)] = self._layer_module(int(l)).output[0].save()
+                saved[int(l)] = self._layer_module(int(l)).output.save()  # save WHOLE output
             logits_proxy = self.model.lm_head.output.save() if want_logits else None
-        resid = {int(l): saved[int(l)][0].float().cpu() for l in layers}
-        logits_out = logits_proxy[0].float().cpu() if want_logits else None
+        resid = {int(l): self._to_seq_d(saved[int(l)]) for l in layers}  # each -> [seq, d]
+        logits_out = self._to_seq_d(logits_proxy) if want_logits else None  # -> [seq, vocab]
         return {"resid": resid, "logits": logits_out}
 
 
@@ -430,14 +441,17 @@ class MockHandle(ModelHandle):
         ids_t = torch.tensor(list(ids), dtype=torch.long).clamp(0, self._d_vocab - 1)
         emb = self._E[ids_t]  # [seq, d]
         seq = emb.shape[0]
-        # Deterministic, layer-dependent "residual stream": a cheap positional + layer mix.
         pos = torch.arange(seq, dtype=torch.float32).unsqueeze(1) * 0.01
+        # Causal prefix mixing (a cheap stand-in for attention): each position's activation depends
+        # on the running mean of the prefix, so a readout token reflects the PRECEDING concept value
+        # (otherwise every value sharing the same readout token, e.g. ".", would collapse to one point).
+        ctx = torch.cumsum(emb, dim=0) / torch.arange(1, seq + 1, dtype=torch.float32).unsqueeze(1)
         resid = {}
         for l in layers:
-            resid[int(l)] = (emb + pos + 0.05 * (int(l) + 1)).float().cpu()
+            resid[int(l)] = (emb + 0.5 * ctx + pos + 0.05 * (int(l) + 1)).float().cpu()
         logits_out = None
         if want_logits:
-            top = emb + pos + 0.05 * self._n_layers
+            top = emb + 0.5 * ctx + pos + 0.05 * self._n_layers
             logits_out = (top @ self._Wu).float().cpu()  # [seq, vocab]
         return {"resid": resid, "logits": logits_out}
 

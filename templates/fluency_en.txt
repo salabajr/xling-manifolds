@@ -1,0 +1,12 @@
+# Small held-out EN corpus for per-language fluency (perplexity) in the pivot analysis.
+# Neutral sentences, deliberately NOT about days/years (no concept leakage). One sentence per line.
+The river flowed quietly past the old stone bridge.
+She opened the window to let in the cool morning air.
+The scientists carefully measured the temperature of the water.
+A small grey cat slept on the warm wooden floor.
+The library was silent except for the sound of turning pages.
+He poured the tea slowly into a thin ceramic cup.
+The mountains rose sharply against the pale evening sky.
+The children laughed as the bright kite climbed higher.
+A narrow path wound through the dense green forest.
+The market was crowded with people buying fresh vegetables.

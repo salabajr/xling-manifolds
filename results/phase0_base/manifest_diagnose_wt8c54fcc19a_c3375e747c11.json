@@ -1,0 +1,133 @@
+{
+  "run_kind": "diagnose",
+  "timestamp_utc": "2026-05-30T22:14:51.605775+00:00",
+  "run_id": "wt8c54fcc19a_c3375e747c11",
+  "git_sha": "9a43cfcdba98c8d6f86b5113bbf07290467100e1",
+  "git_sha_short": "9a43cfcd",
+  "source_hash": "8c54fcc19a",
+  "config_hash": "c3375e747c11",
+  "config_path": "/p0/user/nathanwei/xling-manifolds/configs/phase0_base.yaml",
+  "model": {
+    "name": "Qwen/Qwen3-1.7B-Base",
+    "revision": "ea980cb0a6c2ae4b936e82123acc929f1cec04c1",
+    "backend": "nnsight",
+    "dtype": "bf16",
+    "device": "cuda",
+    "prepend_bos": false,
+    "n_layers": 28,
+    "d_model": 2048,
+    "d_vocab": 151936
+  },
+  "library_versions": {
+    "python": "3.11.15",
+    "torch": "2.6.0+cu124",
+    "transformers": "5.9.0",
+    "transformer_lens": "3.3.0",
+    "nnsight": "0.7.0",
+    "numpy": "2.4.6"
+  },
+  "resolved_config": {
+    "seed": 0,
+    "model": {
+      "name": "Qwen/Qwen3-1.7B-Base",
+      "revision": "ea980cb0a6c2ae4b936e82123acc929f1cec04c1",
+      "backend": "nnsight",
+      "dtype": "bf16",
+      "device": "cuda",
+      "prepend_bos": false,
+      "n_ctx": 2048
+    },
+    "languages": [
+      "en",
+      "zh"
+    ],
+    "concepts": [
+      {
+        "name": "days",
+        "registry": "concepts/days.yaml",
+        "templates": {
+          "en": "templates/days_en.txt",
+          "zh": "templates/days_zh.txt"
+        }
+      },
+      {
+        "name": "years",
+        "registry": "concepts/years.yaml",
+        "templates": {
+          "en": "templates/years_en.txt",
+          "zh": "templates/years_zh.txt"
+        }
+      }
+    ],
+    "years": {
+      "start": 1900,
+      "end": 2025,
+      "en_format": "{y}",
+      "zh_format": "{y}年"
+    },
+    "extraction": {
+      "layers": "all",
+      "position_kinds": [
+        "readout",
+        "last_concept",
+        "span_mean"
+      ],
+      "primary_position": "readout",
+      "max_templates_per_value": null,
+      "concepts": [
+        "days"
+      ]
+    },
+    "scoring": {
+      "convention": "sum_logprob",
+      "length_normalize": false
+    },
+    "sanity": {
+      "days": {
+        "tasks": [
+          "tomorrow",
+          "yesterday"
+        ],
+        "provisional_bar": 0.8
+      },
+      "years": {
+        "task": "successor",
+        "sample": [
+          1901,
+          1925,
+          1950,
+          1969,
+          1980,
+          1985,
+          1999,
+          2000,
+          2008,
+          2012,
+          2019,
+          2024
+        ],
+        "candidate_window": 4,
+        "provisional_bar": 0.8
+      },
+      "escalate_to": "Qwen2.5-7B-Instruct"
+    },
+    "paths": {
+      "cache_dir": "cache",
+      "results_dir": "results/phase0_base"
+    },
+    "wandb": {
+      "mode": "disabled",
+      "project": "xling-manifolds"
+    }
+  },
+  "extra": {
+    "accuracy": {
+      "raw_baseline/tomorrow": 0.2857142857142857,
+      "raw_baseline/yesterday": 0.14285714285714285,
+      "alt_phrasing/tomorrow": 0.14285714285714285,
+      "alt_phrasing/yesterday": 0.14285714285714285,
+      "chat_template/tomorrow": 0.2857142857142857,
+      "chat_template/yesterday": 0.14285714285714285
+    }
+  }
+}

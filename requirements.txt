@@ -13,12 +13,13 @@ huggingface_hub>=0.23
 # Interpretability backends (adapter in src/models.py hides both)
 transformer_lens>=3.3.0    # primary backend; supports Qwen3-1.7B + Qwen2.5-1.5B/3B
 nnsight>=0.7.0             # fallback backend for models TL does not support
-# Data / math / io
+# Data / math / io / figures
 numpy>=1.26
 scipy>=1.11
 pyyaml>=6.0
 pandas>=2.0
 einops>=0.7
 jaxtyping>=0.2
+matplotlib>=3.7      # Phase 1 figures (align/run_phase1)
 # Experiment tracking (optional in Phase 0; runs disabled/offline by default)
 wandb>=0.16

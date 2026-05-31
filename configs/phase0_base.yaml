@@ -1,0 +1,51 @@
+# =============================================================================
+# Phase 0 gate RE-VALIDATION on the chosen Phase-1 dev model: Qwen3-1.7B-Base + PLAIN prompts.
+# Handoff §0.1 precondition: confirm all 4 cells (days/years × EN/ZH) pass on base+bare before H1.
+# Base is raw-completion-native, so the bare-completion gate prompts (sanity.py DAY/YEAR_PROMPTS,
+# NO chat template) should pass — unlike the instruct model, which needed the chat template.
+# =============================================================================
+seed: 0
+
+model:
+  name: "Qwen/Qwen3-1.7B-Base"
+  revision: "ea980cb0a6c2ae4b936e82123acc929f1cec04c1"   # pinned base SHA (downloaded)
+  backend: "nnsight"           # base is NOT in TransformerLens OFFICIAL_MODEL_NAMES
+  dtype: "bf16"
+  device: "cuda"
+  prepend_bos: false
+  n_ctx: 2048
+
+languages: [en, zh]
+
+concepts:
+  - name: days
+    registry: concepts/days.yaml
+    templates: { en: templates/days_en.txt, zh: templates/days_zh.txt }
+  - name: years
+    registry: concepts/years.yaml
+    templates: { en: templates/years_en.txt, zh: templates/years_zh.txt }
+
+years: { start: 1900, end: 2025, en_format: "{y}", zh_format: "{y}年" }
+
+extraction:
+  layers: "all"
+  position_kinds: [readout, last_concept, span_mean]
+  primary_position: readout
+  max_templates_per_value: null
+  concepts: [days]             # gate only needs the model; skip the slow 126-year extraction here
+
+scoring:
+  convention: sum_logprob
+  length_normalize: false
+
+sanity:
+  days: { tasks: [tomorrow, yesterday], provisional_bar: 0.80 }
+  years:
+    task: successor
+    sample: [1901, 1925, 1950, 1969, 1980, 1985, 1999, 2000, 2008, 2012, 2019, 2024]
+    candidate_window: 4
+    provisional_bar: 0.80
+  escalate_to: "Qwen2.5-7B-Instruct"
+
+paths: { cache_dir: cache, results_dir: results/phase0_base }
+wandb: { mode: disabled, project: xling-manifolds }

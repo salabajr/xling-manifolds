@@ -1,0 +1,12 @@
+# EN templates for the `nouns` floor control. {value} = an arbitrary concrete noun. Templates are
+# classifier-free and fit any concrete noun; text after {value} gives a clean readout token.
+He mentioned the {value} during the meeting.
+She pointed at the {value} and smiled.
+I noticed the {value} as soon as I walked in.
+The {value} appeared in my dream last night.
+They talked about the {value} for a while.
+There was a {value} in the old photograph.
+We had completely forgotten about the {value}.
+The story began with a {value}, oddly enough.
+He sketched the {value} on a scrap of paper.
+Nobody remembered the {value} afterward.

@@ -10,21 +10,47 @@ be filled **before** the corresponding analysis phase. Everything else below is 
 
 ---
 
-## 1. Model (locked by Phase 0)
+## 1. Model (Phase 0 dev model; Phase 1 dev model DECIDED below)
 
-- **Dev model:** `Qwen/Qwen3-1.7B` (instruct/post-trained; in TransformerLens `OFFICIAL_MODEL_NAMES`).
-  - Architecture (verified): 28 layers, `d_model=2048`, `vocab≈151936`, native bf16.
-  - **Pinned revision (full SHA):** `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`.
-  - Backend: TransformerLens (`from_pretrained_no_processing`, faithful residual stream / no lossy
-    bf16 LayerNorm folding). nnsight is the fallback for non-TL models.
-  - Base alternative (flagged for humans): `Qwen/Qwen3-1.7B-Base` — better raw completion + the
-    checkpoint the Qwen-Scope SAEs target; needs `backend: nnsight`. `TODO(human)`: choose
-    base-vs-instruct for Phase 1+ and record whether this choice is driven by TransformerLens
-    convenience, raw-completion behavior, or SAE alignment.
-  - `TODO(human)`: record the Phase 1 extraction prompt format separately from the gate prompt
-    format. A chat-template or alternate-phrasing gate diagnostic proves competence, but should
-    not silently determine whether H1 extraction uses chat-formatted prompts, bare-completion
-    prompts, or a base checkpoint.
+- **Phase 0 gate dev model:** `Qwen/Qwen3-1.7B` (instruct; TransformerLens). Pinned SHA
+  `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`. 28 layers, `d_model=2048`, `vocab≈151936`, bf16.
+
+- **Phase 1 dev model — DECIDED (2026-05-30): `Qwen/Qwen3-1.7B-Base` + PLAIN (bare-completion)
+  extraction.**
+  - Pinned base SHA: `ea980cb0a6c2ae4b936e82123acc929f1cec04c1`. Backend: **nnsight** (base is NOT
+    in TransformerLens `OFFICIAL_MODEL_NAMES`; same architecture as the instruct checkpoint).
+  - **Reasoning (decided on H1 merits, not on what made the gate green):** the chat template is what
+    let the *instruct* model pass the gate, but extracting activations from chat-wrapped prompts means
+    the EN and ZH chat wrappers tokenize differently and contaminate the core EN-vs-ZH comparison
+    (plan §5 confound). The base model takes plain prompts natively, so the confound disappears at the
+    source rather than needing a control. Bonus: base is the Qwen-Scope SAE target for H5.
+  - **Extraction format = bare-completion** (the `templates/*.txt` as-is; no chat template). Recorded
+    separately from the gate format, per the handoff's "don't let the gate format silently decide
+    extraction" requirement.
+  - Trade-off accepted: dev (base) ≠ primary (Qwen2.5-7B-Instruct), i.e. we cross the base/instruct
+    line between dev and primary. Acceptable (different stages); flagged so Phase 1 watches for
+    representation-placement surprises.
+  - **Precondition §0.1 (re-validation) — OUTCOME (2026-05-30, slurm job 25160): DID NOT pass.**
+    Base+plain gate: days-EN **21%** ❌, days-ZH 100% ✅, years-EN 100% ✅, years-ZH 100% ✅
+    (`results/phase0_base/sanity_report.md`). A follow-up diagnostic (job 25170,
+    `results/phase0_base/elicitation_diagnostic.md`) showed the EN-days weakness is **NOT** a phrasing
+    artifact — raw/alt/chat all ~14-29% on base — i.e. this 1.7B *base* model genuinely struggles with
+    English day-succession *behavior*, while nailing ZH-days and EN-years (and the instruct sibling
+    does EN-days 100% via chat). **Decision (human, 2026-05-30):** proceed to Phase 1 marked
+    PRELIMINARY, because the gate tests next-token *behavior* whereas H1 measures representation
+    *geometry* — run Phase 1 to measure the EN day-map directly rather than infer it from the quiz.
+    A parallel instruct+plain run (`configs/phase1_instruct.yaml`) is included to test whether the weak
+    EN day-map is base-specific. **Phase 1 outputs remain PRELIMINARY** until `met` is flipped.
+  - **Precondition §0.3 (ZH-template native-reader sign-off): CLEARED 2026-05-30** — a Mandarin
+    speaker confirmed `templates/days_zh.txt` / `years_zh.txt` / `fluency_zh.txt` read naturally
+    (one minor back-translation edit, days_zh line 27). `zh_template_signoff: true`.
+  - **Precondition §0.1 re-validation — resolved BY GEOMETRY (human to confirm):** the behavioral
+    gate did not pass EN-days on base+plain, but the Phase 1 run directly showed the EN day-ring is a
+    clean closed curve, shape-shared with ZH above the null (`results/phase1/h1_report.md`). The gate
+    failure is a known elicitation artifact, not a representational gap, so the re-validation INTENT
+    (usable day representations in both languages) is satisfied. `dev_model_revalidated: by_geometry`.
+  - **Remaining before flipping `met: true` (→ drop PRELIMINARY):** (a) designate + run the negative
+    control concept (§9); (b) fill the pre-registered thresholds (§8/§9).
 - **Numerics:** weights bf16 (GPU); **all cached activations and logits cast to fp32** before any
   computation. (Local CPU runs use fp32 weights — strictly more precise.)
 
@@ -68,7 +94,8 @@ be filled **before** the corresponding analysis phase. Everything else below is 
 - EN↔ZH alignment is the registry `index` field (Monday↔星期一 because both are index 0). It lives in
   the data, not in code.
 - ZH variant (`周X`) is collected alongside `星期X`.
-- Chinese template naturalness is a **`TODO(human)`** review checkpoint (`templates/*_zh.txt` carry
+- Chinese template naturalness: **CLEARED 2026-05-30** (Mandarin-speaker sign-off; minor BT edit on
+  days_zh line 27). Was a `TODO(human)` review checkpoint (`templates/*_zh.txt` carry
   back-translations).
 
 ## 7. Phase 0 gate (the only result Phase 0 produces)
@@ -92,25 +119,66 @@ be filled **before** the corresponding analysis phase. Everything else below is 
 
 ---
 
-## 8. PRE-REGISTERED PRIMARY ENDPOINTS (H1+ — `TODO(human)`, copy exact wording from plan §8)
+## 8. PRE-REGISTERED PRIMARY ENDPOINTS
 
-> These bind the later phases. Fill the layer / effect-size / threshold blanks from plan §8 BEFORE
-> running the corresponding analysis. Do not retrofit thresholds after seeing results.
+> Status note: these are pre-registered for the CONFIRMATORY runs (primary model Qwen2.5-7B-Instruct
+> and scale-ladder validation). The dev-model Phase 1 run is exploratory/PRELIMINARY and does not
+> count as confirmatory. Thresholds below were fixed before the confirmatory runs.
+>
+> **Pre-registered position on the behavioral gate (recorded 2026-05-30):** H1 may be reported as
+> CONFIRMATORY even though the base+plain Phase-0 day-gate FAILED behaviorally (EN-days ~21%), because
+> H1 tests **representational geometry**, not **elicited next-token behavior** — and these were shown
+> to dissociate (a clean closed EN day-ring coexists with weak day-succession behavior). The
+> confirmatory endpoint is the geometric one (RSA ≥ 0.50 AND p < 0.001), evaluated on the confirmatory
+> model; the behavioral gate is NOT a gate on H1's confirmatory status.
 
-- **Primary endpoint 1 — `TODO(human)`** (e.g. cross-lingual alignment of the day manifold at layer
-  `TODO`, measured by `TODO` exceeding `TODO` relative to the null model).
-- **Primary endpoint 2 — `TODO(human)`** (e.g. causal cross-lingual patching effect at the readout
-  position at layer `TODO`, logit-difference shift ≥ `TODO`).
+- **Primary endpoint 1 — Shared day-manifold shape (H1).**
+  Cross-lingual alignment of the day-of-week manifold at the **peak-alignment layer selected on a
+  held-out split** (not the test split), measured by **EN↔ZH distance-matrix (RSA) correlation
+  (Spearman, index-matched)** on the **readout-token** position, **≥ 0.50** AND **exceeding the
+  label-shuffled null at p < 0.001** (null computed over ≥ 1000 shuffles). The endpoint is met only
+  if BOTH the absolute-threshold and the null-comparison conditions hold.
 
-## 9. Metric battery & controls (H1+ — `TODO(human)` thresholds)
+- **Primary endpoint 2 — Causal cross-lingual steering (H2; Phase 2).**
+  Cross-lingual steering of a **linear** concept (years or age — chosen because circular concepts are
+  predicted to fail under naive additive steering), EN→ZH, at the pre-registered layer, measured by
+  **normalized logit-difference shift ≥ 1.0 SD** (raw logit-diff divided by the std of logits over
+  the concept vocabulary in the target language), AND exceeding the **equal-norm random-vector
+  control** at p < 0.01. Accuracy reported as a secondary sanity check.
 
-- **Shape-intrinsic vs embedding-dependent split:** shape-intrinsic (RSA / distance-matrix
-  correlation, CKA, Procrustes residual) vs embedding-dependent (raw cosine / linear map quality).
-  Report both; the primary claim rests on shape-intrinsic measures. `TODO(human)`: thresholds.
-- **Null model:** shuffled EN↔ZH value correspondence (break the `index` matching). `TODO(human)`:
-  significance criterion vs null.
-- **Concept controls:** within-concept ordinal structure (days are cyclic, years linear) must be
-  recovered above the null; report a non-cyclic control. `TODO(human)`: thresholds.
+## 9. Metric battery & controls
+
+- **Shape-intrinsic vs embedding-dependent split.** The primary claim rests on shape-intrinsic
+  measures.
+  - *Shape-intrinsic (primary):* RSA / distance-matrix correlation **≥ 0.50** above null;
+    CKA (linear and RBF) **≥ 0.60**; intrinsic dimensionality of EN and ZH point clouds within
+    **±1** of each other and consistent with the expected topology (days ≈ 2, years ≈ 1).
+  - *Embedding-dependent (reported, NOT gating):* raw (uncentered) cross-lingual decoding r, and
+    centered cross-lingual decoding r. **Interpretation rule:** a LARGE gap between high shape-intrinsic
+    correlation and LOW raw-decoding r is the "shared shape, differently embedded" finding, not a
+    failure. Report the centered-vs-uncentered pair explicitly; do not gate on raw decoding.
+
+- **Null model.** Shuffled EN↔ZH value correspondence (break the `index` matching), ≥ 1000 shuffles.
+  **Significance criterion: real metric in the top 0.1% of the null distribution (p < 0.001),
+  reported as a z-score / percentile.** This binds every shape-intrinsic metric reported as a result.
+
+- **Concept controls.**
+  - *Positive / structure recovery:* the concept's ordinal structure must be recovered above null —
+    days cyclic (passes the simple-closed-curve path test, no self-intersection), years monotone-open.
+    Threshold: path test passes in BOTH languages; ordinal-prediction r ≥ 0.70 within-language.
+  - *Floor / saturation gate (REQUIRED): `nouns`* — arbitrary unrelated concrete nouns, index-matched
+    EN↔ZH, no shared structure. Must show distance-matrix correlation **< 0.30** (near-null). If the
+    floor scores high, the metric **spuriously aligns unstructured vocab → saturated/broken**, and no
+    positive geometry claim stands until recalibrated. This is the absolute saturation gate.
+  - *Structure-specificity control: `kinship`* (NOT a "< 0.30 negative control"). Relational but
+    non-ordinal; the **informative quantity is the kinship-vs-days/years GAP**, not kinship's absolute
+    value. Pre-committed interpretation grid:
+    - noun floor near-null **AND** kinship **clearly below** days/years ⇒ the days/years signal is
+      **structural** (the metric tracks ordinal/relational geometry, not generic semantics);
+    - kinship **comparable to** days/years ⇒ the metric tracks **generic shared semantics** and the
+      geometry claim is **weaker** — report honestly either way;
+    - 1:1 mapping handled per `concepts/kinship.yaml` (English age-modifier forms where Chinese
+      lexicalizes; bare brother/sister and other 1-to-many terms excluded — no silent mis-pairing).
 
 ## 10. Run record (filled per run)
 

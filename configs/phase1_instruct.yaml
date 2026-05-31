@@ -1,0 +1,70 @@
+# =============================================================================
+# Phase 1 (H1) COMPARISON run: instruct model + PLAIN extraction (same bare templates).
+# Same pipeline/metrics as phase1_dev.yaml, but Qwen3-1.7B (instruct) via TransformerLens.
+# Purpose: does the EN day-map geometry differ base-vs-instruct at 1.7B? (PRELIMINARY; no chat
+# template here — plain extraction, so directly comparable to the base run.)
+# =============================================================================
+seed: 0
+
+preconditions: { met: false, dev_model_revalidated: by_geometry, extraction_format_recorded: true, zh_template_signoff: true }  # ZH signoff 2026-05-30
+
+model:
+  name: "Qwen/Qwen3-1.7B"
+  revision: "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
+  backend: "transformer_lens"
+  dtype: "bf16"
+  device: "cuda"
+  prepend_bos: false
+  tl_process_weights: false
+  n_ctx: 2048
+
+languages: [en, zh]
+
+concepts:
+  - name: days
+    registry: concepts/days.yaml
+    geometry: circle
+    role: primary
+    templates: { en: templates/days_en.txt, zh: templates/days_zh.txt }
+  - name: years
+    registry: concepts/years.yaml
+    geometry: line
+    role: positive_control
+    templates: { en: templates/years_en.txt, zh: templates/years_zh.txt }
+  - name: kinship
+    registry: concepts/kinship.yaml
+    geometry: relational
+    role: structure_specificity_control
+    templates: { en: templates/kinship_en.txt, zh: templates/kinship_zh.txt }
+  - name: nouns
+    registry: concepts/nouns.yaml
+    geometry: none
+    role: floor_calibration
+    templates: { en: templates/nouns_en.txt, zh: templates/nouns_zh.txt }
+
+years: { start: 1900, end: 2025, en_format: "{y}", zh_format: "{y}年" }
+
+extraction:
+  layers: all
+  position_kinds: [readout, last_concept, span_mean]
+  primary_position: readout
+  max_templates_per_value: null
+  held_out_layer_selection: { enabled: true, method: template_split }
+
+analysis:
+  primary_endpoint:
+    concept: days
+    position: readout
+    metric: { name: distance_matrix_correlation, distance: cosine, corr: spearman }
+  null_model: { n_shuffles: 2000, n_shuffles_table: 200, seed: 0 }
+  cka_kernels: [linear, rbf]
+  decode: { centered_and_uncentered: true }
+  thresholds: { rsa_min: 0.50, null_p_max: 0.001, cka_min: 0.60, idim_tol: 1.0, negative_control_rsa_max: 0.30, ordinal_pred_r_min: 0.70 }
+  controls: { positive: [years], negative: null }
+
+pivot:
+  enabled: true
+  fluency_corpus: { en: templates/fluency_en.txt, zh: templates/fluency_zh.txt }
+
+paths: { cache_dir: cache, results_dir: results/phase1_instruct }
+wandb: { mode: disabled, project: xling-manifolds }

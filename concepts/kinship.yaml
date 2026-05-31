@@ -1,0 +1,21 @@
+# kinship concept — STRUCTURE-SPECIFICITY control (not a simple "negative control").
+# Relational structure (gender/generation/age) but NO single ordinal ring/line like days/years.
+#
+# MAPPING DECISION (documented; see preregistration.md §9): bare EN sibling words are 1-to-many with
+# ZH (brother -> 哥哥/弟弟; sister -> 姐姐/妹妹), so there is NO honest 1:1 for bare words. We do NOT
+# force a mis-pairing. Instead we restrict to a defensibly 1:1 set, using English age-modifier FORMS
+# exactly where Chinese lexicalizes the distinction — each pair is concept-identical. The granularity
+# mismatch is surfaced (EN needs "older/younger" + is multi-token; ZH is a single word), not hidden.
+# Excluded as non-1:1: bare brother/sister, grandparents (爷爷/外公…), uncles/aunts (叔叔/伯伯/舅舅…).
+concept: kinship
+geometry: relational        # non-ordinal -> decode/path validation are skipped; RSA/CKA/Procrustes/idim apply
+role: structure_specificity_control
+values:
+  - { id: older_brother,  index: 0, en: "older brother",  zh: "哥哥" }
+  - { id: younger_brother, index: 1, en: "younger brother", zh: "弟弟" }
+  - { id: older_sister,   index: 2, en: "older sister",   zh: "姐姐" }
+  - { id: younger_sister, index: 3, en: "younger sister", zh: "妹妹" }
+  - { id: father,         index: 4, en: "father",         zh: "爸爸" }
+  - { id: mother,         index: 5, en: "mother",         zh: "妈妈" }
+  - { id: son,            index: 6, en: "son",            zh: "儿子" }
+  - { id: daughter,       index: 7, en: "daughter",       zh: "女儿" }
