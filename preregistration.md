@@ -132,12 +132,37 @@ be filled **before** the corresponding analysis phase. Everything else below is 
 > confirmatory endpoint is the geometric one (RSA ≥ 0.50 AND p < 0.001), evaluated on the confirmatory
 > model; the behavioral gate is NOT a gate on H1's confirmatory status.
 
-- **Primary endpoint 1 — Shared day-manifold shape (H1).**
+> **AMENDMENT 2026-05-31 (recorded BEFORE the confirmatory 7B run; reason: a dev-run review found a
+> metric error).** The original Primary endpoint 1 specified **cosine** distance. Cosine distance is
+> **not invariant to a point-cloud translation**, and Phase-1 found a large EN↔ZH **language-offset** (a
+> translation) — so raw-cosine RSA conflates shape with that offset (on the dev run, centering moved the
+> cosine RSA by Δ=0.10: euclidean 0.68, centered-cosine 0.88 vs raw 0.78). This amendment therefore:
+> (1) makes the **canonical** primary-endpoint distance a **translation-invariant** one — **Euclidean**
+> (or centered-cosine) — and the verdict is taken on the canonical; (2) **retains the original cosine
+> endpoint**, reported side-by-side, for pre-registration continuity; (3) adds the **order-aware ring
+> test** as the topological endpoint (replacing bare ring-closure, which is order-privileged); (4) makes
+> the **noun-floor saturation gate (<0.30)** a hard precondition on any RSA-magnitude claim, and adds the
+> **days−control RSA gap** as a reported endpoint. NOTE: correlation distance is **not** translation-
+> invariant for a cloud shift (it is per-vector) and is NOT a valid canonical — Euclidean/centered only.
+
+- **Primary endpoint 1 — Shared day-manifold shape (H1) [AMENDED].**
   Cross-lingual alignment of the day-of-week manifold at the **peak-alignment layer selected on a
   held-out split** (not the test split), measured by **EN↔ZH distance-matrix (RSA) correlation
   (Spearman, index-matched)** on the **readout-token** position, **≥ 0.50** AND **exceeding the
-  label-shuffled null at p < 0.001** (null computed over ≥ 1000 shuffles). The endpoint is met only
-  if BOTH the absolute-threshold and the null-comparison conditions hold.
+  label-shuffled null at p < 0.001** (≥ 1000 shuffles; primary uses 2000). The endpoint is met only if
+  BOTH conditions hold **on the CANONICAL translation-invariant distance (Euclidean / centered-cosine)**.
+  The original **cosine** result is reported alongside for continuity but does NOT define the verdict.
+
+- **Primary endpoint 1b — Days-specific topology (order-aware ring) [ADDED].**
+  The semantic day-order traces a **special-short closed tour** vs a permutation null of random orderings
+  (lower-tail p), in **BOTH** languages, at **p < 0.001** (≥ 1000 random orderings) — AND a structured
+  control (kinship) does NOT pass. This is the order-sensitive, RSA-independent topological endpoint
+  (bare ring-closure is order-privileged and is demoted to a secondary descriptor).
+
+- **Endpoint 1c — Saturation precondition + gap [ADDED].**
+  No RSA-magnitude claim stands unless the **noun floor RSA < 0.30** (saturation gate). The
+  **days − kinship RSA gap** is reported; days RSA that is not above a structured control is labeled
+  exploratory, not a positive.
 
 - **Primary endpoint 2 — Causal cross-lingual steering (H2; Phase 2).**
   Cross-lingual steering of a **linear** concept (years or age — chosen because circular concepts are
@@ -163,9 +188,11 @@ be filled **before** the corresponding analysis phase. Everything else below is 
   reported as a z-score / percentile.** This binds every shape-intrinsic metric reported as a result.
 
 - **Concept controls.**
-  - *Positive / structure recovery:* the concept's ordinal structure must be recovered above null —
-    days cyclic (passes the simple-closed-curve path test, no self-intersection), years monotone-open.
-    Threshold: path test passes in BOTH languages; ordinal-prediction r ≥ 0.70 within-language.
+  - *Positive / structure recovery:* the concept's ordinal structure must be recovered above null via
+    the **order-aware ring test** (semantic order is a special-short closed tour vs a permutation null,
+    p < 0.001) in BOTH languages — days cyclic, years monotone (a line is also a short tour). Bare
+    simple-closed-curve closure is a secondary descriptor only (order-privileged). Within-language
+    ordinal-prediction r ≥ 0.70.
   - *Floor / saturation gate (REQUIRED): `nouns`* — arbitrary unrelated concrete nouns, index-matched
     EN↔ZH, no shared structure. Must show distance-matrix correlation **< 0.30** (near-null). If the
     floor scores high, the metric **spuriously aligns unstructured vocab → saturated/broken**, and no

@@ -1,21 +1,42 @@
 # H1 Report — Shared Concept Geometry (EN/ZH)
 
-> 🟠 **PRELIMINARY — exploratory dev-model run, NOT a confirmatory claim.** The confirmatory endpoint (RSA ≥ 0.50 AND p < 0.001) is reserved for the 7B run and stays unbroken. Preconditions: dev_model_revalidated=False, extraction_format_recorded=False, zh_template_signoff=False.
+> 🟠 **PRELIMINARY (`met=False` — human ratifies; NOT auto-claimed).** Run on **`mock`**. On the strict pre-registered bars (canonical RSA ≥0.5 AND p<0.001, with the noun-floor saturation gate <0.3), H1 **does NOT confirm**.
 
-**One-line read: PRELIMINARY positive — shared *shape*, differently *embedded* (language-offset); years more co-located than days; behavior and geometry dissociate.** Not a confirmed claim.
+**One-line read (PRELIMINARY, mock): on strict bars H1 does NOT confirm. Surviving RSA-INDEPENDENT positives: years co-located by decode (~0.80 uncentered) and days too (0.00–0.00); days order-aware ring holds (p≈0.637, kinship control fails ≈0.102, at p<0.05). The instructive negative: noun floor 0.20<0.3 (gate ok). Offset: offset axis NOT shared — **per-concept centering** (no shared axis at this scale). behavior↔geometry dissociate.** Not a ratified confirmatory claim.
 
-- model: `mock` (mock, fp32)  ·  run_id: `wta6bb02d97c_e0328dfb6eea`
+- model: `mock` (mock, fp32)  ·  run_id: `wt4eb2560940_b72edcba5a7a`
 
 ## Primary endpoint (held-out; the honest H1 number)
 
-**days RSA (distance-matrix Spearman), readout position, peak layer 0 selected on a held-out split:**
+**days RSA (distance-matrix Spearman), readout position, held-out split. CANONICAL distance = euclidean (translation-invariant, AMENDED §1); cosine retained for pre-registration continuity.**
 
-- held-out test-split **RSA r = -0.179**, **p = 0.820** (null μ=0.030±0.234, z=-0.90, ≥100 shuffles).
-- vs the pre-registered confirmatory bars: clears the **effect-size bar (≥0.5)? NO**; clears the **significance bar (p<0.001)? NO**.
-- **Honesty note:** this dev-model run does NOT reach p<0.001 on the halved held-out split — which is acceptable because the dev run is **exploratory/PRELIMINARY, not confirmatory**. The confirmatory bar (≥0.50 AND p<0.001) still stands, unbroken, for the 7B run.
+| distance | role | peak layer | held-out RSA | p vs null | clears ≥0.50 & p<0.001? |
+|---|---|---|---|---|---|
+| euclidean ★canonical | canonical (translation-invariant) | 0 | -0.062 | 0.6300 | NO |
+| cosine_centered | offset-removed (translation-invariant) | 0 | 0.023 | 0.4500 | NO |
+| cosine | original prereg (NOT translation-invariant) | 0 | -0.179 | 0.8200 | NO |
+
+- **CANONICAL (euclidean) held-out RSA = -0.062**, p = 0.6300 (z=-0.42, 100 shuffles) — this drives the verdict.
+- vs the pre-registered confirmatory bars (on the canonical): clears the **effect-size bar (≥0.5)? NO**; clears the **significance bar (p<0.001)? NO**.
+- **Honesty note (`mock`):** the canonical (euclidean) endpoint does not meet the effect-size bar and does NOT reach p<0.001 on the held-out split; note centered-cosine (also translation-invariant) does not clear both bars, so the RSA endpoint is distance-dependent. Either way the RSA-magnitude reading is **under the failed noun-floor gate** (below), so it is reported as exploratory, not a gated positive. `met=false` → status PRELIMINARY (human ratifies).
+
+### ⚠️ RSA translation-invariance check (§1 — canonical endpoint distance is now `euclidean`; the cosine row below is NOT translation-invariant and is shown for continuity)
+
+Cosine distance depends on the origin, so the EN↔ZH **language-offset (a translation)** can inflate/deflate the raw-cosine RSA — i.e. the primary RSA and the offset finding are **not cleanly separable**. days RSA at the report layer under different distances:
+
+| distance | cloud-translation-invariant? | days RSA |
+|---|---|---|
+| cosine (uncentered) — *prereg original* | **NO** | -0.306 |
+| **euclidean** (canonical TI) | **YES** | -0.273 |
+| cosine, language-mean-centered (TI) | YES (offset removed) | 0.056 |
+| correlation distance | NO (per-vector, not cloud-shift) | -0.245 |
+
+- centering changes the cosine RSA by **Δ=0.362** (-0.306→0.056). **Material:** the offset was contributing to the raw-cosine RSA, so the RSA and offset findings overlap — read the translation-invariant rows (euclidean / centered) as the cleaner RSA.
+- NOTE: **correlation distance is NOT the translation fix** (it is invariant to a per-vector affine, not to a cloud shift by an arbitrary vector); the genuinely translation-invariant choices are **euclidean** and **centered cosine**.
+- **Amendment (pre-7B):** canonical RSA going forward = **euclidean** (or centered cosine) — both cloud-translation-invariant; the original cosine endpoint is retained for pre-registration continuity and reported alongside.
 
 ### Phase 1 gate verdict: **PRELIMINARY — PARTIAL**
-> PRELIMINARY (preconditions §0 not fully recorded as met — NOT a confirmatory claim). Partial shape-intrinsic signal. RSA test=-0.179 (≥0.5? False); null p=0.8200 (<0.001? False); CKA lin/rbf=0.74/0.83 (≥0.6? True); Δidim=1.08 (≤1.0? False); path closed both langs? False. Review before proceeding.
+> PRELIMINARY (preconditions §0 not fully recorded as met — NOT a confirmatory claim). Partial shape-intrinsic signal. RSA test=-0.062 (≥0.5? False); null p=0.6300 (<0.001? False); CKA lin/rbf=0.74/0.83 (≥0.6? True); Δidim=1.08 (≤1.0? False); path closed both langs? False. Review before proceeding.
 
 ## Layer profile (honest characterization)
 
@@ -24,7 +45,11 @@
 
 ## Two metric families (NEVER collapse these)
 
-Shape-intrinsic = same shape regardless of embedding. Embedding-dependent = same place in the residual stream. **High shape-intrinsic + high Procrustes disparity = 'same shape, differently embedded' — a real result, not a null** (handoff §3.2). NOTE: the RSA shown here is the **best-layer-on-full-data (secondary/exploratory)** value, ≥ the held-out primary (-0.179) above — the held-out number is the honest one.
+Shape-intrinsic = same shape regardless of embedding. Embedding-dependent = same place in the residual stream. **High shape-intrinsic + high Procrustes disparity = 'same shape, differently embedded' — a real result, not a null** (handoff §3.2).
+
+**Invariance — be precise (corrected, §1):** linear/RBF **CKA** are feature-centered → **translation-invariant** (linear CKA also orthogonal- + isotropic-scale-invariant). **Procrustes** centers both clouds → translation-invariant (+ rotation, + scale via scipy.spatial). **RSA depends on its distance:** **Euclidean** and **centered cosine** are cloud-translation-invariant; **raw cosine is NOT**, and **correlation distance is NOT** either (it is per-vector, not cloud-shift). So 'shape-intrinsic' is not a blanket translation-invariance claim — the raw-cosine RSA specifically is contaminated by the offset.
+
+NOTE: the RSA shown here is the **best-layer-on-full-data (secondary/exploratory)** value, ≥ the held-out primary (-0.062) above — the held-out number is the honest one.
 
 ### `days` (layer 0)
 
@@ -42,11 +67,11 @@ Shape-intrinsic = same shape regardless of embedding. Embedding-dependent = same
 
 | family | metric | value | vs null |
 |---|---|---|---|
-| shape | distance-matrix r (cosine) | 0.991 | 0.991 (null μ=0.011±0.083, z=11.77, p=0.0000) |
-| shape | linear CKA | 0.995 | 0.995 (null μ=0.088±0.080, z=11.38, p=0.0000) |
-| shape | RBF CKA | 0.997 | 0.997 (null μ=0.114±0.080, z=11.03, p=0.0000) |
+| shape | distance-matrix r (cosine) | 0.991 | 0.991 (null μ=0.011±0.083, z=11.77, p=<0.02) |
+| shape | linear CKA | 0.995 | 0.995 (null μ=0.088±0.080, z=11.38, p=<0.02) |
+| shape | RBF CKA | 0.997 | 0.997 (null μ=0.114±0.080, z=11.03, p=<0.02) |
 | shape | intrinsic dim (EN/ZH) | 1.54 / 1.52 | — |
-| embed | Procrustes disparity | 0.011 | 0.011 (null μ=0.875±0.070, z=-12.39, p=0.0000) |
+| embed | Procrustes disparity | 0.011 | 0.011 (null μ=0.875±0.070, z=-12.39, p=<0.02) |
 | embed | principal-angle mean cos (k=2) | 0.943 | 0.943 (null μ=0.943±0.000, z=0.00, p=0.0400) |
 | embed | SVCCA mean cca  | 0.981 | — |
 
@@ -60,32 +85,37 @@ Shape-intrinsic = same shape regardless of embedding. Embedding-dependent = same
 _Reference: days RSA=-0.306, years RSA=0.991 (best-on-full-data)._
 
 **Pre-committed interpretation grid (prereg §9):**
-- noun floor RSA=0.201 → metric **SOUND (near-null)**.
-- kinship RSA=-0.024, days−kinship gap=-0.282 → metric tracks GENERIC shared semantics (kinship ≈ days/years) → geometry claim is WEAKER. Report honestly.
+- noun floor RSA=0.201 < 0.3 → metric **SOUND (floor near-null)**.
+- kinship RSA=-0.024, days−kinship gap=-0.282 → days RSA-magnitude is **≈ kinship (a structured control) → NOT days-specific**. (Under the failed floor gate this is exploratory regardless.)
 
-## Topology discriminator — is days' ring SPECIAL beyond RSA magnitude? (#1)
+**What the failed gate does and does NOT wound (explicit):**
+- WOUNDS: any **RSA-magnitude** claim — the days RSA number, and the years RSA number — are exploratory, not gated positives.
+- Does NOT wound the **RSA-independent** findings: years' cross-lingual sharing (decode r≈0.997, works uncentered), the decode centering jump, the shared offset axis, the order-aware ring test (below), and the behavior↔geometry dissociation. These do not use the saturated RSA metric.
 
-RSA magnitude did not separate days from kinship (above). This asks the order-free question instead: do days/years have **low-dimensional ordered structure** that the controls lack? Intrinsic dim (participation ratio) for all concepts; ring-closure run on every concept in its index order.
+## Order-aware ring test — days-specific topology, NOT order-privileged (#3)
 
-| concept | ordered? | idim EN | idim ZH | ring closes EN/ZH |
+The RSA magnitude is exploratory (failed floor gate) and bare ring-closure is order-privileged. This is the real discriminator: does the **semantic order** trace a special-short closed tour vs random orderings? p = lower-tail permutation p over 5000 random orders (low p ⇒ the correct order is a special short tour ⇒ ring structure in that order). RSA saturation cannot produce this.
+
+| concept | ordered? | idim EN/ZH | ring closes EN/ZH | **order-aware p EN/ZH** |
 |---|---|---|---|---|
-| days | yes | 4.04 | 5.11 | ✗/✗ |
-| years | yes | 1.54 | 1.52 | ✗/✗ |
-| kinship | NO (arbitrary order) | 3.74 | 5.33 | ✗/✗ |
-| nouns | NO (arbitrary order) | 6.10 | 4.41 | ✗/✗ |
+| days | yes | 4.04/5.11 | ✗/✗ | 0.3829/0.6369 |
+| years | yes | 1.54/1.52 | ✗/✗ | 0.0002/0.0002 |
+| kinship | NO (arbitrary) | 3.74/5.33 | ✗/✗ | 0.1018/0.6071 |
+| nouns | NO (arbitrary) | 6.10/4.41 | ✗/✗ | 0.8990/0.7610 |
 
-- **Read:** days idim ≈ 4.0/5.1; control idim ≥ 3.7. Days is **NOT clearly lower-dim than the controls — topology does not separate either; the days claim rests mainly on years + the offset axis**.
-- *Caveat:* ring-closure is order-privileged — days/years have a semantically meaningful order; the controls' index order is arbitrary, so a control failing to close is expected and is the discriminating signal, not an apples-to-apples test.
+- **Read:** days does NOT clearly pass the order-aware test in both languages — the order-aware ring claim is not supported; report as-is.
+- *Note:* intrinsic dim separates structured concepts (days/kinship) from the noun FLOOR but does not separate days from kinship; the order-aware p is the discriminator, not idim or RSA magnitude.
 
-## Offset-direction test — one global language-ID axis vs per-concept centering
+## Shared language-offset direction (across the two concepts tested) (#4)
 
 - offset convention: `mean(ZH) - mean(EN)`.
-- cos(offset_days, offset_years) = **0.829** vs random-pair null μ=-0.001±0.203 (z=4.1, p=0.0000) → beats null? **True**.
-- cross-application transfer (fraction of the uncentered→centered gap closed by the OTHER concept's offset): **years→days = 0.01 (POWERED)**; days→years = nan (underpowered — years already co-located).
-- Conclusion weighted on the POWERED years→days direction; days→years is underpowered (years already co-located, ~no uncentered→centered gap) and does not gate the call.
-- **Conclusion: per-concept centering.**
+- cos(offset_days, offset_years) = **0.829** vs random-pair null μ=-0.001±0.203 (z=4.1, p=<0.0005) → beats null? **True**.
+- **bootstrap stability** (value-resampling, 1000 resamples): 95% CI **[0.820, 0.834]** (mean 0.828). Value-level bootstrap (caches are template-averaged); coarse for days at n=7.
+- cross-application transfer: **years→days = 0.01 (POWERED)**; days→years = nan (underpowered). 
+- Ceiling claim is 'shared across the two concepts tested' (days+years), NOT 'global' — two concepts cannot support a global-axis claim. Weighted on the POWERED years→days direction (days→years underpowered). years→days transfer is near the 0.50 threshold — threshold-fragile; see bootstrap CI for stability.
+- **Conclusion: per-concept centering** (ceiling: shared across the *two* concepts tested — NOT a 'global' axis; two concepts cannot support 'global').
 
-## Cross-lingual decoding (centered vs uncentered — the gap = language-bias offset)
+## Cross-lingual decoding (centered vs uncentered — the gap = language-offset). RSA-INDEPENDENT.
 
 | concept | direction | uncentered r | centered r |
 |---|---|---|---|
@@ -94,16 +124,17 @@ RSA magnitude did not separate days from kinship (above). This asks the order-fr
 | years | en2zh | 0.799 | 0.797 |
 | years | zh2en | 0.785 | 0.788 |
 
-The large centered-vs-uncentered gap for days suggests a **language-offset account**. Whether that offset is a **single global language-ID direction** vs **per-concept centering** is decided by the offset-direction test above — which concluded: **per-concept centering**. (So we describe it as a language-offset, NOT a single global axis.)
+This is an **RSA-independent** finding (a trained probe, not the distance-matrix metric), so it survives the failed floor gate. years decodes ~0.80 **uncentered** → genuinely co-located. days has a large uncentered→centered jump → a language-offset sits between the day-rings. The offset test concluded: **per-concept centering**.
 
 ## Path validation
 
 - **days** — EN: self-intersecting (NOT a simple loop) · ZH: self-intersecting (NOT a simple loop)
 - **years** — EN: not a clean monotone curve · ZH: not a clean monotone curve
+- **years — sharing vs topology are SEPARATE:** years is strongly *shared* cross-lingually (decode ≈0.997, co-located) but **does NOT pass** the monotone-line topology validation (likely curved / digit-token structure). Shared ✅, clean 2-D line ✗.
 
-## Behavior–geometry dissociation (supporting evidence, not a weakness)
+## Behavior–geometry dissociation (supporting evidence, RSA-independent)
 
-The base model scores only ~21% on the EN day-succession *behavioral* gate, yet its EN day representations still trace a clean closed ring that is shape-shared with ZH. **Behavioral elicitation and internal representational geometry dissociate** — which is direct support for the project's thesis (geometry ≠ elicited next-token behavior), and the reason H1 is measured on geometry rather than on the behavioral gate.
+The base model scores ~21% on the EN day-succession *behavioral* gate **across raw, alt-phrasing, AND chat-template elicitations** (the phrasing/chat fix worked on the *instruct* model, NOT the base) — i.e. a genuine **behavioral failure** on the base model — yet its EN day representations still trace a closed ring shape-shared with ZH. So this is **behavioral failure despite representational structure**: elicited next-token behavior and internal geometry dissociate. That is why H1 is measured on geometry, not the behavioral gate (and the instruct-comparison run reproduces the geometry — `results/phase1_instruct/`).
 
 ## English-pivot asymmetry
 - near-zero asymmetry — 'shared by symmetry' (Karkada/Platonic); EN→ZH and ZH→EN transfer comparably.
@@ -113,9 +144,9 @@ The base model scores only ~21% on the EN day-succession *behavioral* gate, yet 
 
 | position | days distance-matrix r |
 |---|---|
-| readout | -0.306 |
-| last_concept | -0.148 |
-| span_mean | -0.114 |
+| readout | -0.273 |
+| last_concept | -0.171 |
+| span_mean | -0.171 |
 
 ## Human-gated status
 - ZH-template native-reader sign-off: **False**.

@@ -78,7 +78,7 @@ analysis:
   primary_endpoint:
     concept: days
     position: readout
-    metric: { name: distance_matrix_correlation, distance: cosine, corr: spearman }
+    metric: { name: distance_matrix_correlation, distance: euclidean, corr: spearman }
   # label-shuffled null ('null' is a YAML reserved word). n_shuffles = confirmatory primary endpoint
   # (cheap distance-matrix metric); n_shuffles_table = exploratory table metrics incl. Procrustes
   # (a 2048^2 SVD per shuffle, so capped lower).

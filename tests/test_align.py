@@ -176,6 +176,58 @@ def test_reduce_pair_is_lossless():
         align.procrustes_disparity(Re, Rz)["disparity"], abs=1e-5)
 
 
+def test_translation_invariance_of_rsa_distances():
+    # A point-cloud translation (the language-offset analogue): Y = X + constant vector. The genuinely
+    # translation-invariant RSA distances are EUCLIDEAN and CENTERED-COSINE; raw cosine is NOT; and
+    # correlation distance is NOT either (it is invariant to a per-vector affine, not a cloud shift).
+    X = circle(n=7, d=64, seed=0)
+    rng = np.random.default_rng(1)
+    shift = rng.standard_normal(64) * 5.0           # large constant offset added to every point
+    Y = X + shift
+    eucl = align.distance_matrix_correlation(X, Y, "euclidean")["r"]
+    cos_cen = align.distance_matrix_correlation(X, Y, "cosine", center_cloud=True)["r"]
+    cos_unc = align.distance_matrix_correlation(X, Y, "cosine")["r"]
+    assert eucl == pytest.approx(1.0, abs=1e-6)      # euclidean: translation-invariant ✓
+    assert cos_cen == pytest.approx(1.0, abs=1e-6)   # centered cosine: offset removed ✓
+    assert cos_unc < 0.999                           # raw cosine: contaminated by the translation ✗
+    # correlation distance is NOT cloud-translation-invariant (it is per-vector); confirm it moves:
+    corr = align.distance_matrix_correlation(X, Y, "correlation")["r"]
+    assert corr < 0.999
+
+
+def test_order_aware_ring_test_circle_vs_random():
+    # a clean ring: the semantic order is a special-short closed tour -> low p; a scrambled order isn't
+    X = circle(n=8, d=64, seed=0)
+    good = align.order_aware_ring_test(X, list(range(8)), n_perm=2000, seed=0)
+    assert good["p_value"] < 0.05 and good["shorter_than_random"]
+    rng = np.random.default_rng(3)
+    scrambled = list(rng.permutation(8))
+    bad = align.order_aware_ring_test(X, scrambled, n_perm=2000, seed=0)
+    assert bad["p_value"] > good["p_value"]          # scrambled order is not specially short
+
+
+def test_order_aware_ring_test_no_structure_high_p():
+    # random points have no special order -> p should not be small
+    rng = np.random.default_rng(5)
+    X = rng.standard_normal((10, 64))
+    out = align.order_aware_ring_test(X, list(range(10)), n_perm=2000, seed=0)
+    assert out["p_value"] > 0.05
+
+
+def test_offset_bootstrap_ci_brackets_mean():
+    den, yen = circle(7, d=64, seed=1), line(20, d=64, seed=2)
+    rng = np.random.default_rng(0)
+    off = rng.standard_normal(64) * 0.5
+    dzh = den + off + 0.01 * rng.standard_normal(den.shape)
+    yzh = yen + off + 0.01 * rng.standard_normal(yen.shape)
+    out = align.offset_direction_analysis(den, dzh, np.arange(7), 7, yen, yzh, np.arange(20), 20,
+                                          n_null=300, n_boot=300)
+    cb = out["cosine_bootstrap"]
+    assert cb["ci2.5"] <= cb["mean"] <= cb["ci97.5"]
+    assert out["conclusion"].startswith("evidence for a shared language-offset")  # downgraded wording
+    assert "global" not in out["conclusion"]
+
+
 def test_language_offset_convention():
     X = circle(n=7, d=32, seed=0)
     off = np.array([1.0, 2.0, 3.0] + [0.0] * 29)
@@ -195,7 +247,8 @@ def test_offset_direction_shared_axis():
     assert out["cosine_days_years"] > 0.9
     assert out["cosine_beats_null"] is True
     assert out["transfer_years_to_days"] > 0.5               # subtracting years-offset fixes days
-    assert out["conclusion"] == "single global language-ID direction"
+    assert out["conclusion"].startswith("evidence for a shared language-offset")  # downgraded (§4)
+    assert "global" not in out["conclusion"]
 
 
 def test_offset_direction_per_concept():

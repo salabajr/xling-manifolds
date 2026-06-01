@@ -44,7 +44,7 @@ analysis:
   primary_endpoint:
     concept: days
     position: readout
-    metric: { name: distance_matrix_correlation, distance: cosine, corr: spearman }
+    metric: { name: distance_matrix_correlation, distance: euclidean, corr: spearman }
   null_model: { n_shuffles: 100, n_shuffles_table: 50, seed: 0 }   # 'null' is a YAML reserved word
   cka_kernels: [linear, rbf]
   decode: { centered_and_uncentered: true }

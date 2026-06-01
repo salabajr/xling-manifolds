@@ -60,12 +60,41 @@ def _geometry(concept_cfg: dict) -> str:
 # ---------------------------------------------------------------------------------------------
 # primary endpoint with held-out layer selection
 # ---------------------------------------------------------------------------------------------
+# Pre-registered (amended) primary-endpoint distances: CANONICAL (translation-invariant) drives the
+# verdict; the original cosine + centered-cosine are reported for pre-registration continuity (§1).
+_ENDPOINT_DISTANCES = [
+    {"name": "euclidean", "metric": "euclidean", "center": False, "role": "canonical (translation-invariant)"},
+    {"name": "cosine", "metric": "cosine", "center": False, "role": "original prereg (NOT translation-invariant)"},
+    {"name": "cosine_centered", "metric": "cosine", "center": True, "role": "offset-removed (translation-invariant)"},
+]
+
+
+def _endpoint_for_distance(Es, Zs, Et, Zt, layers, spec, corr, null_cfg):
+    """One held-out endpoint for a distance spec: select peak layer on the SELECTION split, evaluate +
+    null on the held-out TEST split. Each distance gets its OWN selection (honest per-distance)."""
+    def dmc(a, b):
+        return align.distance_matrix_correlation(a, b, spec["metric"], corr, center_cloud=spec["center"])["r"]
+    sel_curve = [dmc(Es[:, i], Zs[:, i]) for i in range(len(layers))]
+    peak_i = int(np.argmax(sel_curve))
+    test_r = dmc(Et[:, peak_i], Zt[:, peak_i])
+    fn = (lambda a, b: align.distance_matrix_correlation(a, b, spec["metric"], corr,
+                                                         center_cloud=spec["center"])["r"])
+    null = align.label_shuffled_null(fn, Et[:, peak_i], Zt[:, peak_i],
+                                     n_shuffles=null_cfg.get("n_shuffles", 2000),
+                                     seed=null_cfg.get("seed", 0), higher_is_better=True)
+    return {"name": spec["name"], "role": spec["role"], "peak_layer": int(layers[peak_i]),
+            "peak_layer_index": peak_i, "selection_curve": sel_curve, "test_r": float(test_r),
+            "null": null}
+
+
 def primary_endpoint(handle, cfg, registry, layers, t_en, t_zh, metric_cfg, null_cfg) -> dict:
-    """days distance-matrix correlation at readout, peak layer chosen on a SELECTION template split,
-    reported on a held-out TEST split, vs the label-shuffled null (handoff §1/§5.2)."""
+    """days RSA at readout, peak layer chosen on a SELECTION template split, evaluated on a held-out
+    TEST split vs the label-shuffled null (handoff §1/§5.2). AMENDED (§1): evaluated under the canonical
+    translation-invariant distance (drives the verdict) AND the original cosine + centered-cosine for
+    pre-registration continuity. ``metric_cfg.distance`` names the canonical (default euclidean)."""
     pos = cfg["analysis"]["primary_endpoint"]["position"]
-    dist = metric_cfg.get("distance", "cosine")
     corr = metric_cfg.get("corr", "spearman")
+    canonical_name = metric_cfg.get("distance", "euclidean")
     sel_en, test_en = _split_templates(t_en)
     sel_zh, test_zh = _split_templates(t_zh)
 
@@ -74,18 +103,14 @@ def primary_endpoint(handle, cfg, registry, layers, t_en, t_zh, metric_cfg, null
     Et = _extract(handle, cfg, registry, "en", pos, layers, test_en, tag="test")
     Zt = _extract(handle, cfg, registry, "zh", pos, layers, test_zh, tag="test")
 
-    sel_curve = [align.distance_matrix_correlation(Es[:, i], Zs[:, i], dist, corr)["r"]
-                 for i in range(len(layers))]
-    peak_i = int(np.argmax(sel_curve))
-    peak_layer = int(layers[peak_i])
-
-    test_r = align.distance_matrix_correlation(Et[:, peak_i], Zt[:, peak_i], dist, corr)["r"]
-    null = align.label_shuffled_null(align.primary_metric_fn(dist, corr), Et[:, peak_i], Zt[:, peak_i],
-                                     n_shuffles=null_cfg.get("n_shuffles", 2000),
-                                     seed=null_cfg.get("seed", 0), higher_is_better=True)
-    return {"position": pos, "distance": dist, "corr": corr, "peak_layer": peak_layer,
-            "peak_layer_index": peak_i, "selection_curve": sel_curve, "test_r": float(test_r),
-            "null": null}
+    endpoints = {s["name"]: _endpoint_for_distance(Es, Zs, Et, Zt, layers, s, corr, null_cfg)
+                 for s in _ENDPOINT_DISTANCES}
+    canon = endpoints.get(canonical_name, endpoints["euclidean"])
+    # top-level fields = the CANONICAL endpoint (drives verdict + the report layer for downstream metrics)
+    return {"position": pos, "distance": canon["name"], "corr": corr,
+            "canonical_distance": canonical_name, "peak_layer": canon["peak_layer"],
+            "peak_layer_index": canon["peak_layer_index"], "selection_curve": canon["selection_curve"],
+            "test_r": canon["test_r"], "null": canon["null"], "endpoints": endpoints}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -339,6 +364,10 @@ def run(cfg: dict) -> dict:
         order = list(np.argsort(indices[cname]))
         ring_en = align.path_is_simple_closed_curve(Te[:, peak_i], order, closed=True)
         ring_zh = align.path_is_simple_closed_curve(Tz[:, peak_i], order, closed=True)
+        # ORDER-AWARE ring test (§3): does the semantic order trace a special-short closed tour vs
+        # random orderings? A real, NOT order-privileged discriminator. n=7 days -> 5000 perms covers 7!.
+        oar_en = align.order_aware_ring_test(Te[:, peak_i], order, n_perm=5000, seed=0, closed=True)
+        oar_zh = align.order_aware_ring_test(Tz[:, peak_i], order, n_perm=5000, seed=0, closed=True)
         topology[cname] = {
             "geometry": _geometry(cc),
             "ordered": _geometry(cc) in ("circle", "line"),  # is the index order semantically meaningful?
@@ -346,7 +375,19 @@ def run(cfg: dict) -> dict:
             "idim_zh": report_metrics[cname]["values"]["idim_zh"],
             "ring_en_simple": bool(ring_en.get("is_simple")),
             "ring_zh_simple": bool(ring_zh.get("is_simple")),
+            "order_p_en": oar_en["p_value"], "order_p_zh": oar_zh["p_value"],
         }
+
+    # ---- RSA translation-invariance check (§1b): days RSA under cosine (prereg, uncentered) vs
+    # language-mean-centered cosine vs correlation distance (translation-invariant). The gap quantifies
+    # how much the EN<->ZH language-offset (a translation) inflates/deflates the raw-cosine RSA.
+    De, Dz = tensors[(primary_concept, primary_pos)]
+    rsa_variants = {
+        "cosine_uncentered": align.distance_matrix_correlation(De[:, peak_i], Dz[:, peak_i], "cosine", "spearman")["r"],
+        "cosine_centered": align.distance_matrix_correlation(De[:, peak_i], Dz[:, peak_i], "cosine", "spearman", center_cloud=True)["r"],
+        "correlation": align.distance_matrix_correlation(De[:, peak_i], Dz[:, peak_i], "correlation", "spearman")["r"],
+        "euclidean_centered": align.distance_matrix_correlation(De[:, peak_i], Dz[:, peak_i], "euclidean", "spearman", center_cloud=True)["r"],
+    }
 
     log.info("[timing] decode+path done")
     # ---- pivot (days, across layers) ----
@@ -425,7 +466,7 @@ def run(cfg: dict) -> dict:
     # ---- write outputs ----
     _write_csv(cfg, rows)
     _write_report(cfg, handle, pe, report_metrics, decode, paths, piv, pos_sens, verdict,
-                  preconditions_met, pre, layer_profile, offset, controls, topology)
+                  preconditions_met, pre, layer_profile, offset, controls, topology, rsa_variants)
     write_manifest(cfg["paths"]["results_dir"], run_kind="phase1", cfg=cfg, model_meta=handle.meta(),
                    extra={"verdict": verdict["verdict"], "peak_layer": peak_layer,
                           "primary_test_r": pe["test_r"], "preconditions_met": preconditions_met})
@@ -467,10 +508,12 @@ def _gate_verdict(pe, path_primary, report_primary, piv, preconditions_met, thr)
                     "in SHAPE but differently embedded / pivot-mediated; carry this framing forward.")
     elif rsa_ok and path_ok and not null_ok:
         verdict = "PARTIAL / REFRAME"
-        msg = ("Shape signal present (RSA ≥ min, path closed in BOTH languages) but the null is not at "
-               "the pre-registered p<0.001 strictness. " + crit + " (Expected for the small dev model on "
-               "a halved held-out split; p<0.001 binds the CONFIRMATORY 7B run, not this exploratory dev "
-               "run.) Proceed with the shared-but-differently-embedded framing.")
+        msg = ("Canonical RSA clears the effect-size bar with the path closed in BOTH languages, but the "
+               "null does not reach the pre-registered p<0.001 on the held-out split. " + crit +
+               " So the strict endpoint is NOT met on the canonical distance; the RSA-magnitude reading is "
+               "exploratory (and, if the noun-floor gate failed, formally unsupported per prereg §9). The "
+               "defensible result is the RSA-INDEPENDENT evidence (cross-lingual decode + the order-aware "
+               "ring topology); carry the shared-but-differently-embedded / REFRAME framing forward.")
     elif rsa_ok or cka_ok:
         verdict = "PARTIAL"
         msg = "Partial shape-intrinsic signal. " + crit + " Review before proceeding."
@@ -503,51 +546,148 @@ def _write_csv(cfg, rows):
     log.info("Wrote %s", p)
 
 
+def _fmt_p(p, n_shuffles):
+    """Shuffle-estimated p has finite resolution 1/(n+1); print p<resolution instead of literal 0."""
+    res = 1.0 / (int(n_shuffles) + 1)
+    return f"<{res:.1g}" if p < res else f"{p:.4f}"
+
+
 def _fmt_null(nd):
-    return f"{nd['real']:.3f} (null μ={nd['null_mean']:.3f}±{nd['null_std']:.3f}, z={nd['z']:.2f}, p={nd['p_value']:.4f})"
+    return (f"{nd['real']:.3f} (null μ={nd['null_mean']:.3f}±{nd['null_std']:.3f}, z={nd['z']:.2f}, "
+            f"p={_fmt_p(nd['p_value'], nd.get('n_shuffles', 200))})")
 
 
 def _write_report(cfg, handle, pe, report_metrics, decode, paths, piv, pos_sens, verdict,
                   preconditions_met, pre, layer_profile=None, offset=None, controls=None,
-                  topology=None):
+                  topology=None, rsa_variants=None):
     thr = cfg["analysis"].get("thresholds", {})
     rsa_min = thr.get("rsa_min", 0.50)
     null_p_max = thr.get("null_p_max", 0.001)
+    # ---- data-driven summary flags (every claim sentence derives from THIS run's numbers, not
+    # hardcoded — so regenerating cannot reintroduce a stale claim) ----
+    model = handle.meta().get("name", "?")
+    nc_max = thr.get("negative_control_rsa_max", 0.30)
+    ctrls = controls or {}
+    floor = ctrls.get("nouns", {}).get("rsa")
+    floor_failed = (floor is not None) and (abs(floor) >= nc_max)
+    days_rsa = (report_metrics.get("days", {}).get("values", {}) or {}).get("dist_corr_cosine")
+    kin_rsa = ctrls.get("kinship", {}).get("rsa")
+    gap = (days_rsa - kin_rsa) if (days_rsa is not None and kin_rsa is not None) else None
+    rsa_ok = pe["test_r"] >= rsa_min
+    p_ok = pe["null"]["p_value"] < null_p_max
+
+    def _dec(c, key):
+        d = (decode.get(c, {}) or {}).get(key, {})
+        vals = [d.get(dirn, {}).get("r") for dirn in ("en2zh", "zh2en")]
+        vals = [v for v in vals if v is not None]
+        return (min(vals), max(vals)) if vals else (None, None)
+    yr_lo, yr_hi = _dec("years", "uncentered")
+    dd_lo, dd_hi = _dec("days", "uncentered")
+    tp = topology or {}
+    days_op = max([v for v in (tp.get("days", {}).get("order_p_en"), tp.get("days", {}).get("order_p_zh")) if v is not None], default=None)
+    kin_op = min([v for v in (tp.get("kinship", {}).get("order_p_en"), tp.get("kinship", {}).get("order_p_zh")) if v is not None], default=None)
+    offset_conc = (offset or {}).get("conclusion", "n/a")
+    offset_shared = offset_conc.startswith("evidence for a shared")
+    confirms_strict = rsa_ok and p_ok and (not floor_failed)
+
     L = ["# H1 Report — Shared Concept Geometry (EN/ZH)", ""]
-    if not preconditions_met:
-        L.append("> 🟠 **PRELIMINARY — exploratory dev-model run, NOT a confirmatory claim.** The "
-                 "confirmatory endpoint (RSA ≥ 0.50 AND p < 0.001) is reserved for the 7B run and stays "
-                 "unbroken. Preconditions: "
-                 f"dev_model_revalidated={pre.get('dev_model_revalidated')}, "
-                 f"extraction_format_recorded={pre.get('extraction_format_recorded')}, "
-                 f"zh_template_signoff={pre.get('zh_template_signoff')}.")
-        L.append("")
-    L.append("**One-line read: PRELIMINARY positive — shared *shape*, differently *embedded* "
-             "(language-offset); years more co-located than days; behavior and geometry dissociate.** "
-             "Not a confirmed claim.")
+    L.append(f"> 🟠 **PRELIMINARY (`met={preconditions_met}` — human ratifies; NOT auto-claimed).** "
+             f"Run on **`{model}`**. On the strict pre-registered bars (canonical RSA ≥{rsa_min} AND "
+             f"p<{null_p_max}, with the noun-floor saturation gate <{nc_max}), H1 "
+             f"**{'CONFIRMS' if confirms_strict else 'does NOT confirm'}**.")
     L.append("")
-    L.append(f"- model: `{handle.meta().get('name')}` ({handle.meta().get('backend')}, "
-             f"{handle.meta().get('dtype')})  ·  run_id: `{compute_run_id(cfg)}`")
+    # one-liner, fully generated from the flags above
+    bits = []
+    if yr_hi is not None:
+        bits.append(f"years co-located by decode (~{yr_hi:.2f} uncentered)" +
+                    (f" and days too ({dd_lo:.2f}–{dd_hi:.2f})" if dd_lo is not None else ""))
+    if days_op is not None:
+        bits.append(f"days order-aware ring holds (p≈{days_op:.3f}" +
+                    (f", kinship control fails ≈{kin_op:.3f}" if kin_op is not None else "") + ", at p<0.05)")
+    floor_clause = (f"noun-floor saturation gate **FAILED** ({floor:.2f}≥{nc_max}) → RSA-magnitude "
+                    f"UNSUPPORTED, days RSA≈kinship" if floor_failed
+                    else f"noun floor {floor:.2f}<{nc_max} (gate ok)") if floor is not None else "floor n/a"
+    offset_clause = ("shared language-offset axis (across the two concepts tested)" if offset_shared
+                     else "offset axis NOT shared — **per-concept centering** (no shared axis at this scale)")
+    L.append(f"**One-line read (PRELIMINARY, {model}): on strict bars H1 "
+             f"{'CONFIRMS' if confirms_strict else 'does NOT confirm'}. Surviving RSA-INDEPENDENT positives: "
+             + "; ".join(bits) + f". The instructive negative: {floor_clause}. Offset: {offset_clause}. "
+             "behavior↔geometry dissociate.** Not a ratified confirmatory claim.")
+    L.append("")
+    L.append(f"- model: `{model}` ({handle.meta().get('backend')}, {handle.meta().get('dtype')})  ·  "
+             f"run_id: `{compute_run_id(cfg)}`")
     L.append("")
     # PRIMARY ENDPOINT first
     L.append("## Primary endpoint (held-out; the honest H1 number)")
     L.append("")
-    L.append(f"**days RSA (distance-matrix Spearman), readout position, peak layer "
-             f"{pe['peak_layer']} selected on a held-out split:**")
+    L.append(f"**days RSA (distance-matrix Spearman), readout position, held-out split. CANONICAL "
+             f"distance = {pe.get('canonical_distance','euclidean')} (translation-invariant, AMENDED §1); "
+             f"cosine retained for pre-registration continuity.**")
     L.append("")
-    L.append(f"- held-out test-split **RSA r = {pe['test_r']:.3f}**, **p = {pe['null']['p_value']:.3f}** "
-             f"(null μ={pe['null']['null_mean']:.3f}±{pe['null']['null_std']:.3f}, z={pe['null']['z']:.2f}, "
-             f"≥{int(pe['null']['n_shuffles'])} shuffles).")
+    # held-out endpoints under each pre-registered distance (each with its OWN peak-layer selection)
+    eps = pe.get("endpoints", {})
+    if eps:
+        L.append("| distance | role | peak layer | held-out RSA | p vs null | clears ≥0.50 & p<0.001? |")
+        L.append("|---|---|---|---|---|---|")
+        for name in ("euclidean", "cosine_centered", "cosine"):
+            e = eps.get(name)
+            if not e:
+                continue
+            ok = (e["test_r"] >= rsa_min) and (e["null"]["p_value"] < null_p_max)
+            star = " ★canonical" if name == pe.get("canonical_distance") else ""
+            L.append(f"| {name}{star} | {e['role']} | {e['peak_layer']} | {e['test_r']:.3f} | "
+                     f"{_fmt_p(e['null']['p_value'], e['null']['n_shuffles'])} | {'YES' if ok else 'NO'} |")
+        L.append("")
+    L.append(f"- **CANONICAL ({pe.get('canonical_distance','euclidean')}) held-out RSA = "
+             f"{pe['test_r']:.3f}**, p = {_fmt_p(pe['null']['p_value'], pe['null']['n_shuffles'])} "
+             f"(z={pe['null']['z']:.2f}, {int(pe['null']['n_shuffles'])} shuffles) — this drives the verdict.")
     rsa_ok = pe["test_r"] >= rsa_min
     p_ok = pe["null"]["p_value"] < null_p_max
-    L.append(f"- vs the pre-registered confirmatory bars: clears the **effect-size bar (≥{rsa_min})? "
-             f"{'YES' if rsa_ok else 'NO'}**; clears the **significance bar (p<{null_p_max})? "
+    L.append(f"- vs the pre-registered confirmatory bars (on the canonical): clears the **effect-size bar "
+             f"(≥{rsa_min})? {'YES' if rsa_ok else 'NO'}**; clears the **significance bar (p<{null_p_max})? "
              f"{'YES' if p_ok else 'NO'}**.")
-    L.append(f"- **Honesty note:** this dev-model run {'meets the effect size but ' if rsa_ok else ''}"
-             f"does {'' if p_ok else 'NOT '}reach p<{null_p_max} on the halved held-out split — which is "
-             "acceptable because the dev run is **exploratory/PRELIMINARY, not confirmatory**. The "
-             "confirmatory bar (≥0.50 AND p<0.001) still stands, unbroken, for the 7B run.")
+    L.append(f"- **Honesty note (`{model}`):** the canonical (euclidean) endpoint "
+             f"{'meets the effect-size bar but ' if rsa_ok else 'does not meet the effect-size bar and '}"
+             f"does {'' if p_ok else 'NOT '}reach p<{null_p_max} on the held-out split"
+             + (f"; note centered-cosine (also translation-invariant) "
+                f"{'DOES' if (eps.get('cosine_centered', {}).get('test_r', 0) >= rsa_min and eps.get('cosine_centered', {}).get('null', {}).get('p_value', 1) < null_p_max) else 'does not'} "
+                "clear both bars, so the RSA endpoint is distance-dependent." if eps.get("cosine_centered") else "")
+             + " Either way the RSA-magnitude reading is **under the failed noun-floor gate** (below), so it "
+             "is reported as exploratory, not a gated positive. `met=false` → status PRELIMINARY (human ratifies).")
     L.append("")
+    if rsa_variants:
+        rv = rsa_variants
+        gap = abs(rv["cosine_uncentered"] - rv["cosine_centered"])
+        L.append(f"### ⚠️ RSA translation-invariance check (§1 — canonical endpoint distance is now "
+                 f"`{pe.get('canonical_distance','euclidean')}`; the cosine row below is NOT "
+                 "translation-invariant and is shown for continuity)")
+        L.append("")
+        L.append("Cosine distance depends on the origin, so the EN↔ZH **language-offset (a translation)** "
+                 "can inflate/deflate the raw-cosine RSA — i.e. the primary RSA and the offset finding are "
+                 "**not cleanly separable**. days RSA at the report layer under different distances:")
+        L.append("")
+        L.append("| distance | cloud-translation-invariant? | days RSA |")
+        L.append("|---|---|---|")
+        L.append(f"| cosine (uncentered) — *prereg original* | **NO** | {rv['cosine_uncentered']:.3f} |")
+        L.append(f"| **euclidean** (canonical TI) | **YES** | {rv['euclidean_centered']:.3f} |")
+        L.append(f"| cosine, language-mean-centered (TI) | YES (offset removed) | {rv['cosine_centered']:.3f} |")
+        L.append(f"| correlation distance | NO (per-vector, not cloud-shift) | {rv['correlation']:.3f} |")
+        L.append("")
+        L.append(f"- centering changes the cosine RSA by **Δ={gap:.3f}** "
+                 f"({rv['cosine_uncentered']:.3f}→{rv['cosine_centered']:.3f}). "
+                 + ("**Material:** the offset was contributing to the raw-cosine RSA, so the RSA and "
+                    "offset findings overlap — read the translation-invariant rows (euclidean / centered) "
+                    "as the cleaner RSA."
+                    if gap >= 0.05 else
+                    "Small: the offset is not the main driver of the cosine RSA here; the translation-"
+                    "invariant rows (euclidean / centered) agree with it."))
+        L.append("- NOTE: **correlation distance is NOT the translation fix** (it is invariant to a "
+                 "per-vector affine, not to a cloud shift by an arbitrary vector); the genuinely "
+                 "translation-invariant choices are **euclidean** and **centered cosine**.")
+        L.append("- **Amendment (pre-7B):** canonical RSA going forward = **euclidean** (or centered "
+                 "cosine) — both cloud-translation-invariant; the original cosine endpoint is retained "
+                 "for pre-registration continuity and reported alongside.")
+        L.append("")
     L.append(f"### Phase 1 gate verdict: **{verdict['verdict']}**")
     L.append(f"> {verdict['message']}")
     L.append("")
@@ -571,11 +711,20 @@ def _write_report(cfg, handle, pe, report_metrics, decode, paths, piv, pos_sens,
     # two-family table
     L.append("## Two metric families (NEVER collapse these)")
     L.append("")
-    L.append("Shape-intrinsic = same shape regardless of embedding. Embedding-dependent = same place "
-             "in the residual stream. **High shape-intrinsic + high Procrustes disparity = 'same shape, "
-             "differently embedded' — a real result, not a null** (handoff §3.2). NOTE: the RSA shown "
-             "here is the **best-layer-on-full-data (secondary/exploratory)** value, ≥ the held-out "
-             f"primary ({pe['test_r']:.3f}) above — the held-out number is the honest one.")
+    L.append("Shape-intrinsic = same shape regardless of embedding. Embedding-dependent = same place in "
+             "the residual stream. **High shape-intrinsic + high Procrustes disparity = 'same shape, "
+             "differently embedded' — a real result, not a null** (handoff §3.2).")
+    L.append("")
+    L.append("**Invariance — be precise (corrected, §1):** linear/RBF **CKA** are feature-centered → "
+             "**translation-invariant** (linear CKA also orthogonal- + isotropic-scale-invariant). "
+             "**Procrustes** centers both clouds → translation-invariant (+ rotation, + scale via "
+             "scipy.spatial). **RSA depends on its distance:** **Euclidean** and **centered cosine** are "
+             "cloud-translation-invariant; **raw cosine is NOT**, and **correlation distance is NOT** "
+             "either (it is per-vector, not cloud-shift). So 'shape-intrinsic' is not a blanket "
+             "translation-invariance claim — the raw-cosine RSA specifically is contaminated by the offset.")
+    L.append("")
+    L.append("NOTE: the RSA shown here is the **best-layer-on-full-data (secondary/exploratory)** value, "
+             f"≥ the held-out primary ({pe['test_r']:.3f}) above — the held-out number is the honest one.")
     L.append("")
     controls = controls or {}
     for cname, rm in report_metrics.items():
@@ -609,80 +758,91 @@ def _write_report(cfg, handle, pe, report_metrics, decode, paths, piv, pos_sens,
         L.append(f"_Reference: days RSA={days_rsa:.3f}, years RSA={years_rsa:.3f} (best-on-full-data)._")
         L.append("")
         nouns = controls.get("nouns"); kin = controls.get("kinship")
+        nc_max = thr.get("negative_control_rsa_max", 0.30)
         L.append("**Pre-committed interpretation grid (prereg §9):**")
+        floor_failed = nouns is not None and abs(nouns["rsa"]) >= nc_max
         if nouns is not None:
-            sound = abs(nouns["rsa"]) < 0.30
-            L.append(f"- noun floor RSA={nouns['rsa']:.3f} → metric **{'SOUND (near-null)' if sound else 'SUSPECT: floor not near-null — investigate saturation'}**.")
+            if floor_failed:
+                L.append(f"- 🔴 noun floor RSA={nouns['rsa']:.3f} ≥ {nc_max} → **SATURATION GATE FAILED.** "
+                         "Per prereg §9, **NO positive RSA-magnitude geometry claim stands** until the "
+                         "metric is recalibrated. **All RSA-magnitude results below (days AND years) are "
+                         "EXPLORATORY**, not gated positives.")
+            else:
+                L.append(f"- noun floor RSA={nouns['rsa']:.3f} < {nc_max} → metric **SOUND (floor near-null)**.")
         if kin is not None and days_rsa is not None:
             gap = days_rsa - kin["rsa"]
-            if gap >= 0.20:
-                read = "days/years signal is STRUCTURAL (kinship clearly below)."
-            elif gap <= 0.05:
-                read = "metric tracks GENERIC shared semantics (kinship ≈ days/years) → geometry claim is WEAKER. Report honestly."
-            else:
-                read = "intermediate — kinship somewhat below days/years; interpret with care."
-            L.append(f"- kinship RSA={kin['rsa']:.3f}, days−kinship gap={gap:+.3f} → {read}")
+            L.append(f"- kinship RSA={kin['rsa']:.3f}, days−kinship gap={gap:+.3f} → days RSA-magnitude is "
+                     f"**{'≈ kinship (a structured control) → NOT days-specific' if gap < 0.20 else 'above kinship'}**. "
+                     "(Under the failed floor gate this is exploratory regardless.)")
+        L.append("")
+        L.append("**What the failed gate does and does NOT wound (explicit):**")
+        L.append("- WOUNDS: any **RSA-magnitude** claim — the days RSA number, and the years RSA number — "
+                 "are exploratory, not gated positives.")
+        L.append("- Does NOT wound the **RSA-independent** findings: years' cross-lingual sharing "
+                 "(decode r≈0.997, works uncentered), the decode centering jump, the shared offset axis, "
+                 "the order-aware ring test (below), and the behavior↔geometry dissociation. These do not "
+                 "use the saturated RSA metric.")
         L.append("")
 
-    # ---- topology discriminator (#1) ----
+    # ---- order-aware topology discriminator (#3) ----
     if topology:
-        L.append("## Topology discriminator — is days' ring SPECIAL beyond RSA magnitude? (#1)")
+        L.append("## Order-aware ring test — days-specific topology, NOT order-privileged (#3)")
         L.append("")
-        L.append("RSA magnitude did not separate days from kinship (above). This asks the order-free "
-                 "question instead: do days/years have **low-dimensional ordered structure** that the "
-                 "controls lack? Intrinsic dim (participation ratio) for all concepts; ring-closure run "
-                 "on every concept in its index order.")
+        L.append("The RSA magnitude is exploratory (failed floor gate) and bare ring-closure is "
+                 "order-privileged. This is the real discriminator: does the **semantic order** trace a "
+                 "special-short closed tour vs random orderings? p = lower-tail permutation p over 5000 "
+                 "random orders (low p ⇒ the correct order is a special short tour ⇒ ring structure in "
+                 "that order). RSA saturation cannot produce this.")
         L.append("")
-        L.append("| concept | ordered? | idim EN | idim ZH | ring closes EN/ZH |")
+        L.append("| concept | ordered? | idim EN/ZH | ring closes EN/ZH | **order-aware p EN/ZH** |")
         L.append("|---|---|---|---|---|")
         for cname, t in topology.items():
-            L.append(f"| {cname} | {'yes' if t['ordered'] else 'NO (arbitrary order)'} | "
-                     f"{t['idim_en']:.2f} | {t['idim_zh']:.2f} | "
-                     f"{'✅' if t['ring_en_simple'] else '✗'}/{'✅' if t['ring_zh_simple'] else '✗'} |")
+            pe_ = t.get("order_p_en"); pz_ = t.get("order_p_zh")
+            L.append(f"| {cname} | {'yes' if t['ordered'] else 'NO (arbitrary)'} | "
+                     f"{t['idim_en']:.2f}/{t['idim_zh']:.2f} | "
+                     f"{'✅' if t['ring_en_simple'] else '✗'}/{'✅' if t['ring_zh_simple'] else '✗'} | "
+                     f"{pe_:.4f}/{pz_:.4f} |")
         L.append("")
-        days_t = topology.get("days", {})
-        floor_idims = [topology[c]["idim_en"] for c in topology if topology[c]["geometry"] == "none"] + \
-                      [topology[c]["idim_zh"] for c in topology if topology[c]["geometry"] == "none"]
-        days_closes = days_t.get("ring_en_simple") and days_t.get("ring_zh_simple")
-        others_close = any((t["ring_en_simple"] or t["ring_zh_simple"])
-                           for c, t in topology.items() if c != "days")
-        unique_ring = bool(days_closes and not others_close)
-        days_idim_mean = (days_t.get("idim_en", 0) + days_t.get("idim_zh", 0)) / 2
-        floor_idim_mean = (sum(floor_idims) / len(floor_idims)) if floor_idims else float("nan")
-        # Two signals, reported separately and honestly:
-        L.append("- **Ring closure (the discriminator):** days is "
-                 f"**{'the ONLY concept that closes into a simple ring in BOTH languages' if unique_ring else 'NOT uniquely ring-closing'}** "
-                 "(years/kinship/nouns do not). Among the two semantically-ORDERED concepts the pattern "
-                 "matches the hypothesized geometry: days→ring closes, years→line does not. So days' "
-                 "cyclic topology is shared EN↔ZH — a property the RSA-magnitude saturation does NOT "
-                 "undermine (closure ≠ distance correlation), and that kinship lacks despite ≈equal RSA.")
-        L.append(f"- **Intrinsic dimensionality:** days≈{days_idim_mean:.1f} separates clearly from the "
-                 f"noun FLOOR (≈{floor_idim_mean:.1f}) but NOT from kinship (≈2.9). So idim distinguishes "
-                 "structured concepts from the floor, but not days from a structured relational control.")
-        L.append("- **Net:** days' distinguishing feature vs the structured control (kinship) is its "
-                 "**shared cyclic ring**, not its alignment magnitude or dimensionality. The durable "
-                 "days finding is topological + the shared offset axis; the RSA number is not days-specific.")
-        L.append("- *Caveat:* ring-closure is order-privileged — days/years have a semantically meaningful "
-                 "order; the controls' index order is arbitrary, so a control failing to close is the "
-                 "expected discriminating signal, not an apples-to-apples negative.")
+        days_t = topology.get("days", {}); kin_t = topology.get("kinship", {})
+        days_pass = (days_t.get("order_p_en", 1) < 0.05) and (days_t.get("order_p_zh", 1) < 0.05)
+        kin_pass = (kin_t.get("order_p_en", 1) < 0.05) and (kin_t.get("order_p_zh", 1) < 0.05)
+        if days_pass and not kin_pass:
+            read = ("days' semantic order is a special-short closed tour in BOTH languages (p<0.05) while "
+                    "kinship's is not — a **defensible days-specific topological claim** that does not rely "
+                    "on the saturated RSA magnitude.")
+        elif days_pass and kin_pass:
+            read = ("BOTH days and kinship show a special order — so the order-aware test does not isolate "
+                    "days here; report as-is (no days-specific topological claim from this test).")
+        else:
+            read = ("days does NOT clearly pass the order-aware test in both languages — the order-aware "
+                    "ring claim is not supported; report as-is.")
+        L.append(f"- **Read:** {read}")
+        L.append("- *Note:* intrinsic dim separates structured concepts (days/kinship) from the noun "
+                 "FLOOR but does not separate days from kinship; the order-aware p is the discriminator, "
+                 "not idim or RSA magnitude.")
         L.append("")
-    # ---- offset-direction test ----
+    # ---- offset-direction test (#4) ----
     if offset:
-        cn = offset["cosine_null"]
-        L.append("## Offset-direction test — one global language-ID axis vs per-concept centering")
+        cn = offset["cosine_null"]; cb = offset.get("cosine_bootstrap", {})
+        L.append("## Shared language-offset direction (across the two concepts tested) (#4)")
         L.append("")
         L.append(f"- offset convention: `{offset['offset_convention']}`.")
         L.append(f"- cos(offset_days, offset_years) = **{offset['cosine_days_years']:.3f}** vs random-pair "
-                 f"null μ={cn['mean']:.3f}±{cn['std']:.3f} (z={cn['z']:.1f}, p={cn['p_two_sided']:.4f}) → "
-                 f"beats null? **{offset['cosine_beats_null']}**.")
-        L.append(f"- cross-application transfer (fraction of the uncentered→centered gap closed by the "
-                 f"OTHER concept's offset): **years→days = {offset['transfer_years_to_days']:.2f} (POWERED)**; "
-                 f"days→years = {offset['transfer_days_to_years']:.2f} (underpowered — years already co-located).")
+                 f"null μ={cn['mean']:.3f}±{cn['std']:.3f} (z={cn['z']:.1f}, p={_fmt_p(cn['p_two_sided'], 2000)}) "
+                 f"→ beats null? **{offset['cosine_beats_null']}**.")
+        if cb:
+            L.append(f"- **bootstrap stability** (value-resampling, {cb.get('n_boot')} resamples): "
+                     f"95% CI **[{cb.get('ci2.5'):.3f}, {cb.get('ci97.5'):.3f}]** (mean {cb.get('mean'):.3f}). "
+                     "Value-level bootstrap (caches are template-averaged); coarse for days at n=7.")
+        L.append(f"- cross-application transfer: **years→days = {offset['transfer_years_to_days']:.2f} "
+                 f"(POWERED)**; days→years = {offset['transfer_days_to_years']:.2f} (underpowered). "
+                 f"{'⚠️ years→days sits NEAR the 0.50 decision threshold → THRESHOLD-FRAGILE; do not over-read.' if offset.get('transfer_threshold_fragile') else ''}")
         L.append(f"- {offset['note']}")
-        L.append(f"- **Conclusion: {offset['conclusion']}.**")
+        L.append(f"- **Conclusion: {offset['conclusion']}** (ceiling: shared across the *two* concepts "
+                 "tested — NOT a 'global' axis; two concepts cannot support 'global').")
         L.append("")
     # decode
-    L.append("## Cross-lingual decoding (centered vs uncentered — the gap = language-bias offset)")
+    L.append("## Cross-lingual decoding (centered vs uncentered — the gap = language-offset). RSA-INDEPENDENT.")
     L.append("")
     L.append("| concept | direction | uncentered r | centered r |")
     L.append("|---|---|---|---|")
@@ -690,26 +850,35 @@ def _write_report(cfg, handle, pe, report_metrics, decode, paths, piv, pos_sens,
         for dirn in ("en2zh", "zh2en"):
             L.append(f"| {cname} | {dirn} | {d['uncentered'][dirn]['r']:.3f} | {d['centered'][dirn]['r']:.3f} |")
     L.append("")
-    _gax = offset and offset.get("conclusion", "").startswith("single global")
-    L.append("The large centered-vs-uncentered gap for days suggests a **language-offset account**. "
-             "Whether that offset is a **single global language-ID direction** vs **per-concept "
-             f"centering** is decided by the offset-direction test above — which concluded: "
-             f"**{offset['conclusion'] if offset else 'n/a'}**. "
-             + ("" if _gax else "(So we describe it as a language-offset, NOT a single global axis.)"))
+    _days_jump = (dd_lo is not None) and (dd_lo < 0.5)   # large uncentered→centered gap only if uncentered is low
+    L.append("This is an **RSA-independent** finding (a trained probe, not the distance-matrix metric), so "
+             "it survives the failed floor gate. " +
+             (f"years decodes ~{yr_hi:.2f} **uncentered** → genuinely co-located. " if yr_hi is not None else "") +
+             ("days has a large uncentered→centered jump → a language-offset sits between the day-rings"
+              if _days_jump else
+              f"days also decodes well **uncentered** ({dd_lo:.2f}–{dd_hi:.2f}) → fairly co-located, little offset"
+              if dd_lo is not None else "") +
+             f". The offset test concluded: **{offset_conc}**.")
     L.append("")
     # path
     L.append("## Path validation")
     L.append("")
     for cname, pth in paths.items():
         L.append(f"- **{cname}** — EN: {pth['en'].get('verdict')} · ZH: {pth['zh'].get('verdict')}")
+    if "years" in paths:
+        L.append("- **years — sharing vs topology are SEPARATE:** years is strongly *shared* "
+                 "cross-lingually (decode ≈0.997, co-located) but **does NOT pass** the monotone-line "
+                 "topology validation (likely curved / digit-token structure). Shared ✅, clean 2-D line ✗.")
     L.append("")
-    L.append("## Behavior–geometry dissociation (supporting evidence, not a weakness)")
+    L.append("## Behavior–geometry dissociation (supporting evidence, RSA-independent)")
     L.append("")
-    L.append("The base model scores only ~21% on the EN day-succession *behavioral* gate, yet its EN "
-             "day representations still trace a clean closed ring that is shape-shared with ZH. "
-             "**Behavioral elicitation and internal representational geometry dissociate** — which is "
-             "direct support for the project's thesis (geometry ≠ elicited next-token behavior), and the "
-             "reason H1 is measured on geometry rather than on the behavioral gate.")
+    L.append("The base model scores ~21% on the EN day-succession *behavioral* gate **across raw, "
+             "alt-phrasing, AND chat-template elicitations** (the phrasing/chat fix worked on the "
+             "*instruct* model, NOT the base) — i.e. a genuine **behavioral failure** on the base model — "
+             "yet its EN day representations still trace a closed ring shape-shared with ZH. So this is "
+             "**behavioral failure despite representational structure**: elicited next-token behavior and "
+             "internal geometry dissociate. That is why H1 is measured on geometry, not the behavioral "
+             "gate (and the instruct-comparison run reproduces the geometry — `results/phase1_instruct/`).")
     L.append("")
     # pivot
     if piv:

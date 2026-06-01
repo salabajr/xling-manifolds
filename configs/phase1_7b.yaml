@@ -1,0 +1,84 @@
+# =============================================================================
+# Phase 1 (H1) CONFIRMATORY run — the pre-registered primary model.
+# Qwen2.5-7B-Instruct + PLAIN (bare-completion) extraction.
+#   - This is the model named in preregistration.md §8 for confirmatory H1 + the eventual H2 steering
+#     (Spherical-Steering comparability). Tests days held-out RSA >= 0.50 AND p < 0.001.
+#   - Extraction format = PLAIN, consistent with the dev run, to avoid the chat-template EN/ZH
+#     tokenization confound (handoff §0.1). Crosses the base(dev)->instruct(confirmatory) line, which
+#     preregistration.md §1 already records as acceptable (different stages).
+#   - met stays FALSE: the report states whether the pre-registered bars are met; a human RATIFIES
+#     "confirmatory" after seeing the held-out number (no auto-overclaim).
+# =============================================================================
+seed: 0
+
+preconditions:
+  met: false                       # human ratifies confirmatory after seeing held-out RSA + p
+  dev_model_revalidated: by_geometry
+  extraction_format_recorded: true # plain / bare-completion (this file), recorded
+  zh_template_signoff: true        # 2026-05-30 native-speaker sign-off
+
+model:
+  name: "Qwen/Qwen2.5-7B-Instruct"
+  revision: "a09a35458c702b33eeacc393d103063234e8bc28"   # pinned full SHA
+  backend: "transformer_lens"      # TL-supported (verified in OFFICIAL_MODEL_NAMES)
+  dtype: "bf16"
+  device: "cuda"
+  prepend_bos: false
+  tl_process_weights: false        # from_pretrained_no_processing — faithful resid stream in bf16
+  n_ctx: 2048
+
+languages: [en, zh]
+
+concepts:
+  - name: days
+    registry: concepts/days.yaml
+    geometry: circle
+    role: primary
+    templates: { en: templates/days_en.txt, zh: templates/days_zh.txt }
+  - name: years
+    registry: concepts/years.yaml
+    geometry: line
+    role: positive_control
+    templates: { en: templates/years_en.txt, zh: templates/years_zh.txt }
+  - name: kinship
+    registry: concepts/kinship.yaml
+    geometry: relational
+    role: structure_specificity_control
+    templates: { en: templates/kinship_en.txt, zh: templates/kinship_zh.txt }
+  - name: nouns
+    registry: concepts/nouns.yaml
+    geometry: none
+    role: floor_calibration
+    templates: { en: templates/nouns_en.txt, zh: templates/nouns_zh.txt }
+
+years: { start: 1900, end: 2025, en_format: "{y}", zh_format: "{y}年" }
+
+extraction:
+  layers: all
+  position_kinds: [readout, last_concept, span_mean]
+  primary_position: readout
+  max_templates_per_value: null
+  held_out_layer_selection: { enabled: true, method: template_split }
+
+analysis:
+  primary_endpoint:
+    concept: days
+    position: readout
+    # AMENDED (§1): canonical distance = euclidean (translation-invariant). cosine + centered-cosine
+    # are auto-reported alongside for pre-registration continuity (see run_phase1._ENDPOINT_DISTANCES).
+    metric: { name: distance_matrix_correlation, distance: euclidean, corr: spearman }
+  null_model: { n_shuffles: 2000, n_shuffles_table: 200, seed: 0 }
+  cka_kernels: [linear, rbf]
+  decode: { centered_and_uncentered: true }
+  thresholds: { rsa_min: 0.50, null_p_max: 0.001, cka_min: 0.60, idim_tol: 1.0, negative_control_rsa_max: 0.30, ordinal_pred_r_min: 0.70 }
+  controls:
+    positive: [years]
+    structure_specificity: [kinship]
+    floor: [nouns]
+
+pivot:
+  enabled: true
+  fluency_corpus: { en: templates/fluency_en.txt, zh: templates/fluency_zh.txt }
+
+paths: { cache_dir: cache, results_dir: results/phase1_7b }
+wandb: { mode: disabled, project: xling-manifolds }

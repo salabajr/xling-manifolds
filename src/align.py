@@ -67,12 +67,26 @@ def reduce_pair(X_en, X_zh):
 # =============================================================================================
 # SHAPE-INTRINSIC metrics
 # =============================================================================================
-def distance_matrix(X: np.ndarray, metric: str = "cosine") -> np.ndarray:
-    """Value×value pairwise-distance matrix. metric ∈ {cosine, euclidean, geodesic}."""
+def distance_matrix(X: np.ndarray, metric: str = "cosine", center_cloud: bool = False) -> np.ndarray:
+    """Value×value pairwise-distance matrix. metric ∈ {cosine, euclidean, correlation, geodesic}.
+
+    TRANSLATION-INVARIANCE w.r.t. a POINT-CLOUD shift by a constant vector (= the EN↔ZH language-offset):
+      * ``euclidean``   — **translation-invariant** (d(a+t,b+t)=d(a,b)); NOT scale-invariant.
+      * ``cosine``      — angle from the ORIGIN: invariant to global isotropic scaling but **NOT
+        translation**. A cloud shift (the language-offset) changes cosine distances, so raw-cosine RSA
+        can be contaminated by that offset.
+      * ``correlation`` — 1 − Pearson r between two activation vectors; invariant to a PER-VECTOR
+        affine (adding a scalar·1 or scaling a vector's own components) but **NOT** to a cloud shift by
+        an arbitrary vector t (corr(a+t,b+t) ≠ corr(a,b)). So correlation is **NOT** the fix for the
+        language-offset — do not treat it as translation-invariant here.
+    The genuinely cloud-translation-invariant RSA choices are **euclidean** or **cosine with
+    ``center_cloud=True``** (subtracts the cloud mean over values, removing the offset)."""
     X = _as2d(X)
+    if center_cloud:
+        X = X - X.mean(axis=0, keepdims=True)
     if metric == "geodesic":
         return _geodesic_distance_matrix(X)
-    if metric not in ("cosine", "euclidean"):
+    if metric not in ("cosine", "euclidean", "correlation"):
         raise ValueError(f"unknown metric {metric!r}")
     return squareform(pdist(X, metric=metric))
 
@@ -103,12 +117,18 @@ def _upper_offdiag(D: np.ndarray) -> np.ndarray:
     return D[iu]
 
 
-def distance_matrix_correlation(X_en, X_zh, metric: str = "cosine", corr: str = "spearman") -> dict:
+def distance_matrix_correlation(X_en, X_zh, metric: str = "cosine", corr: str = "spearman",
+                                center_cloud: bool = False) -> dict:
     """**PRIMARY-ENDPOINT metric.** Spearman (default) correlation between the within-EN and within-ZH
-    pairwise-distance matrices (upper-triangular, off-diagonal). r≈1 ⇒ topologically isomorphic
-    manifolds. Higher is more shared. Invariant to any distance-preserving embedding difference."""
-    Den = _upper_offdiag(distance_matrix(X_en, metric))
-    Dzh = _upper_offdiag(distance_matrix(X_zh, metric))
+    pairwise-distance matrices (upper-triangular, off-diagonal). r≈1 ⇒ the two distance geometries
+    agree. Higher is more shared.
+
+    INVARIANCE CAVEAT: this inherits the chosen ``metric``'s invariances (see :func:`distance_matrix`).
+    With ``metric='cosine'`` it is NOT translation-invariant, so the EN↔ZH language-offset can inflate
+    or deflate it; use ``metric='correlation'`` or ``center_cloud=True`` for a translation-invariant
+    reading. Report both and compare (the gap quantifies the offset's contribution to the RSA)."""
+    Den = _upper_offdiag(distance_matrix(X_en, metric, center_cloud=center_cloud))
+    Dzh = _upper_offdiag(distance_matrix(X_zh, metric, center_cloud=center_cloud))
     if corr == "spearman":
         r, p = spearmanr(Den, Dzh)
     elif corr == "pearson":
@@ -424,20 +444,43 @@ def language_offset(X_en, X_zh) -> np.ndarray:
     return _as2d(X_zh).mean(0) - _as2d(X_en).mean(0)
 
 
+def _bootstrap_offset_cosine(days_en, days_zh, years_en, years_zh, n_boot=1000, seed=0):
+    """Value-resampling bootstrap CI for cos(offset_days, offset_years). Resamples the day-values and
+    year-values with replacement, recomputes each mean-offset, takes the cosine. Captures how stable
+    the cosine is to the specific values. (Value-level, not template-level — caches are template-
+    averaged, so this is the feasible bootstrap; it is coarse for days at n=7. Stated as such.)"""
+    De, Dz = _as2d(days_en), _as2d(days_zh)
+    Ye, Yz = _as2d(years_en), _as2d(years_zh)
+    nd, ny = De.shape[0], Ye.shape[0]
+    rng = np.random.default_rng(seed)
+    cs = np.empty(n_boot)
+    for b in range(n_boot):
+        di = rng.integers(0, nd, nd); yi = rng.integers(0, ny, ny)
+        od = Dz[di].mean(0) - De[di].mean(0)
+        oy = Yz[yi].mean(0) - Ye[yi].mean(0)
+        cs[b] = _cosine(od, oy)
+    return {"mean": float(cs.mean()), "ci2.5": float(np.percentile(cs, 2.5)),
+            "ci97.5": float(np.percentile(cs, 97.5)), "n_boot": int(n_boot)}
+
+
 def offset_direction_analysis(days_en, days_zh, idx_days, nper_days,
                               years_en, years_zh, idx_years, nper_years,
-                              geom_days="circle", geom_years="line", seed=0, n_null=2000) -> dict:
-    """Is the EN↔ZH offset a SINGLE global language-ID axis, or per-concept centering?
+                              geom_days="circle", geom_years="line", seed=0, n_null=2000,
+                              n_boot=1000) -> dict:
+    """Is the EN↔ZH offset a direction SHARED across the two concepts tested, or per-concept centering?
+    (We test only days+years, so the ceiling claim is "shared across the two concepts tested" — NOT
+    "global"; two concepts cannot support a global-axis claim.)
 
     (1) cosine(offset_days, offset_years) vs a null of random vector pairs in the same d-dim space
-        (raw high-dim cosine is meaningless alone) → percentile / z / two-sided p.
+        (raw high-dim cosine is meaningless alone) → z / two-sided p; PLUS a value-resampling bootstrap
+        CI (stability).
     (2) Cross-application: does subtracting the OTHER concept's offset close the uncentered→centered
-        decoding gap? Reported as a transfer fraction in [0,1]. **years→days is the POWERED direction**
-        (days has headroom: uncentered≪centered); **days→years is UNDERPOWERED** (years already
-        co-located, ~no gap) — so the shared-axis conclusion is weighted on years→days and is NOT
-        rejected on the underpowered direction (handoff adjustment 3).
-    (3) Conclusion = "single global language-ID direction" ONLY if cosine beats the null AND years→days
-        transfers; otherwise "per-concept centering"."""
+        decoding gap? **years→days is the POWERED direction** (days has headroom); **days→years is
+        UNDERPOWERED** (years already co-located). NOTE the years→days transfer sits near the 0.50
+        decision threshold — threshold-fragile; do not over-read it.
+    (3) Conclusion = "shared language-offset direction (across the two concepts tested)" if cosine beats
+        the null AND years→days transfers; otherwise "per-concept centering". Even when met, the wording
+        ceiling is 'shared across the two tested', and the bootstrap CI says how stable that is."""
     off_days = language_offset(days_en, days_zh)
     off_years = language_offset(years_en, years_zh)
     d = off_days.shape[0]
@@ -449,6 +492,7 @@ def offset_direction_analysis(days_en, days_zh, idx_days, nper_days,
     cos_null = {"mean": float(cn.mean()), "std": float(cn.std()),
                 "percentile": float((cos > cn).mean()), "z": float((cos - cn.mean()) / (cn.std() + EPS)),
                 "p_two_sided": float((np.abs(cn) >= abs(cos)).mean())}
+    cos_boot = _bootstrap_offset_cosine(days_en, days_zh, years_en, years_zh, n_boot=n_boot, seed=seed)
 
     def _mean_r(Xe, Xz, idx, geom, nper, center):
         return run_cross_lingual_decode(Xe, Xz, idx, geom, nper, center=center)["mean_r"]
@@ -471,15 +515,20 @@ def offset_direction_analysis(days_en, days_zh, idx_days, nper_days,
     shared_axis = bool(cos_beats_null and powered_transfers)
     return {
         "offset_convention": "mean(ZH) - mean(EN)",
-        "cosine_days_years": cos, "cosine_null": cos_null,
+        "cosine_days_years": cos, "cosine_null": cos_null, "cosine_bootstrap": cos_boot,
         "days": {"uncentered_r": days_unc, "centered_r": days_cen, "minus_years_offset_r": days_sub_yoff},
         "years": {"uncentered_r": years_unc, "centered_r": years_cen, "minus_days_offset_r": years_sub_doff},
-        "transfer_years_to_days": transfer_years_to_days,   # powered
+        "transfer_years_to_days": transfer_years_to_days,   # powered (but near 0.50 threshold — fragile)
         "transfer_days_to_years": transfer_days_to_years,   # underpowered (caveat)
+        "transfer_threshold_fragile": bool(abs(transfer_years_to_days - 0.5) < 0.1)
+                                      if transfer_years_to_days == transfer_years_to_days else True,
         "cosine_beats_null": bool(cos_beats_null),
-        "conclusion": "single global language-ID direction" if shared_axis else "per-concept centering",
-        "note": ("Conclusion weighted on the POWERED years→days direction; days→years is underpowered "
-                 "(years already co-located, ~no uncentered→centered gap) and does not gate the call."),
+        "conclusion": ("evidence for a shared language-offset direction across the two concepts tested"
+                       if shared_axis else "per-concept centering"),
+        "note": ("Ceiling claim is 'shared across the two concepts tested' (days+years), NOT 'global' — "
+                 "two concepts cannot support a global-axis claim. Weighted on the POWERED years→days "
+                 "direction (days→years underpowered). years→days transfer is near the 0.50 threshold — "
+                 "threshold-fragile; see bootstrap CI for stability."),
     }
 
 
@@ -536,6 +585,43 @@ def path_is_simple_closed_curve(X, value_order, top_pcs: int = 2, closed: bool =
         out["verdict"] = ("monotone open curve (line-like)" if (is_simple and out["is_monotone"])
                           else "not a clean monotone curve")
     return out
+
+
+def order_aware_ring_test(X, semantic_order, n_perm: int = 5000, seed: int = 0, closed: bool = True):
+    """ORDER-SENSITIVE ring test (a real discriminator RSA-saturation cannot produce).
+
+    Does the SEMANTIC order trace an unusually SHORT closed tour through the point cloud, vs random
+    orderings? If the values lie on a ring in semantic sequence, consecutive points are ring-adjacent
+    so the closed-tour length is near-minimal; random orderings jump across the ring and are longer.
+
+    Statistic: total closed-tour length L = Σ ||p_i − p_{i+1}|| (Euclidean, **translation-invariant**;
+    no centering needed) around the ordering, plus the wrap edge if ``closed``. Null: ``n_perm`` random
+    orderings (exact enumeration is 7!→5040 for days, so sampling 5000 covers it). One-sided lower-tail
+    p = (#{L_perm ≤ L_sem} + 1)/(n_perm + 1): **low p ⇒ the semantic order is a special short tour ⇒
+    ring structure in that order.** Unlike bare ring-closure, this is NOT order-privileged: it asks
+    whether the *correct* order is special among all orders, which a control with no cyclic order fails.
+    """
+    P = _as2d(X)
+    n = P.shape[0]
+    order = list(semantic_order)
+
+    def tour_len(idx):
+        pts = P[idx]
+        seg = np.linalg.norm(np.diff(pts, axis=0), axis=1).sum()
+        if closed:
+            seg += float(np.linalg.norm(pts[-1] - pts[0]))
+        return float(seg)
+
+    L_sem = tour_len(order)
+    rng = np.random.default_rng(seed)
+    L_null = np.empty(n_perm)
+    base = np.array(order)
+    for i in range(n_perm):
+        L_null[i] = tour_len(base[rng.permutation(n)])
+    p = (int((L_null <= L_sem + 1e-9).sum()) + 1) / (n_perm + 1)
+    return {"L_semantic": L_sem, "L_null_mean": float(L_null.mean()), "L_null_std": float(L_null.std()),
+            "p_value": float(p), "n_perm": int(n_perm), "closed": bool(closed),
+            "shorter_than_random": bool(L_sem < L_null.mean())}
 
 
 # =============================================================================================
