@@ -1,0 +1,164 @@
+{
+  "run_kind": "phase3",
+  "timestamp_utc": "2026-06-03T01:50:18.843130+00:00",
+  "run_id": "wtd5d7c53577_fc83f2affafb",
+  "git_sha": "a3291c09b03541bcf53ede1da9205cd0e91cd660",
+  "git_sha_short": "a3291c09",
+  "source_hash": "d5d7c53577",
+  "config_hash": "fc83f2affafb",
+  "config_path": "/p0/user/nathanwei/xling-manifolds/configs/phase3_7b.yaml",
+  "model": {
+    "name": "Qwen/Qwen2.5-7B-Instruct",
+    "revision": "a09a35458c702b33eeacc393d103063234e8bc28",
+    "backend": "transformer_lens",
+    "dtype": "bf16",
+    "device": "cuda",
+    "prepend_bos": false,
+    "n_layers": 28,
+    "d_model": 3584,
+    "d_vocab": 152064
+  },
+  "library_versions": {
+    "python": "3.11.15",
+    "torch": "2.6.0+cu124",
+    "transformers": "5.9.0",
+    "transformer_lens": "3.3.0",
+    "nnsight": "0.7.0",
+    "numpy": "2.4.6"
+  },
+  "resolved_config": {
+    "seed": 0,
+    "preconditions": {
+      "met": false
+    },
+    "model": {
+      "name": "Qwen/Qwen2.5-7B-Instruct",
+      "revision": "a09a35458c702b33eeacc393d103063234e8bc28",
+      "backend": "transformer_lens",
+      "dtype": "bf16",
+      "device": "cuda",
+      "prepend_bos": false,
+      "tl_process_weights": false,
+      "n_ctx": 2048
+    },
+    "languages": [
+      "en",
+      "zh"
+    ],
+    "concepts": [
+      {
+        "name": "days",
+        "registry": "concepts/days.yaml",
+        "geometry": "circle",
+        "role": "steer_target",
+        "templates": {
+          "en": "templates/days_en.txt",
+          "zh": "templates/days_zh.txt"
+        },
+        "steer_prompts": {
+          "en": "templates/steer_days_en.txt",
+          "zh": "templates/steer_days_zh.txt"
+        }
+      },
+      {
+        "name": "years",
+        "registry": "concepts/years.yaml",
+        "geometry": "line",
+        "role": "steer_target",
+        "templates": {
+          "en": "templates/years_en.txt",
+          "zh": "templates/years_zh.txt"
+        },
+        "steer_prompts": {
+          "en": "templates/steer_years_en.txt",
+          "zh": "templates/steer_years_zh.txt"
+        }
+      },
+      {
+        "name": "kinship",
+        "registry": "concepts/kinship.yaml",
+        "geometry": "relational",
+        "role": "control_source",
+        "templates": {
+          "en": "templates/kinship_en.txt",
+          "zh": "templates/kinship_zh.txt"
+        }
+      }
+    ],
+    "years": {
+      "start": 1995,
+      "end": 2005,
+      "en_format": "{y}",
+      "zh_format": "{y}年"
+    },
+    "extraction": {
+      "layers": "all",
+      "position_kinds": [
+        "readout"
+      ],
+      "primary_position": "readout",
+      "max_templates_per_value": null
+    },
+    "steering": {
+      "injection_layer": 19,
+      "directions": [
+        {
+          "src": "en",
+          "tgt": "zh"
+        },
+        {
+          "src": "zh",
+          "tgt": "en"
+        }
+      ],
+      "max_prompts": 4
+    },
+    "phase3": {
+      "methods": [
+        "additive",
+        "spherical"
+      ],
+      "knobs": {
+        "additive": {
+          "days": [
+            0.5,
+            1,
+            2,
+            4
+          ],
+          "years": [
+            4,
+            8,
+            12
+          ]
+        },
+        "spherical": {
+          "default": [
+            0.05,
+            0.1,
+            0.15,
+            0.2
+          ]
+        }
+      }
+    },
+    "controls": {
+      "n_random": 15,
+      "unrelated_concept": "kinship",
+      "within_language": true
+    },
+    "paths": {
+      "cache_dir": "cache",
+      "results_dir": "results/phase3"
+    },
+    "wandb": {
+      "mode": "disabled",
+      "project": "xling-manifolds"
+    }
+  },
+  "extra": {
+    "verdict": "PRELIMINARY — GO — geometry helps (on-manifold cleaner for days)",
+    "injection_layer": 19,
+    "preconditions_met": false
+  }
+}

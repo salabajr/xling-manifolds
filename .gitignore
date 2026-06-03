@@ -29,7 +29,11 @@ wandb/
 # --- OS cruft ---
 .DS_Store
 
+# --- build artifact: the paper-bundle zip is regenerable from paper_bundle/ ---
+/xling_manifolds_paper_bundle_*.zip
+
 # --- results: keep the small human-readable reports + manifests, drop any tensors ---
 results/**/*.pt
 results/**/*.npy
 results/**/*.npz
+results/phase3/_pre_gatefix_backup/

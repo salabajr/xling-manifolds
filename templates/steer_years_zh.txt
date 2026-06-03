@@ -1,0 +1,12 @@
+# Neutral ZH eval prompts for years steering. "# BT:" back-translations for the native-reader loop.
+# >>> HUMAN-GATED: a Chinese reader confirms naturalness. <<<
+我印象最深的一年是
+# BT: The year I remember most is
+特别重要的一年是
+# BT: An especially important year was
+一切都改变的那一年是
+# BT: The year everything changed was
+我最喜欢的一年是
+# BT: My favorite year was
+她出生的那一年是
+# BT: The year she was born was

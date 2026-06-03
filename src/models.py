@@ -187,6 +187,88 @@ class ModelHandle:
         )
         return logits if all_positions else logits[-1]
 
+    # -- steering (Phase 2 additive + Phase 3 spherical; backend-specific _forward_ids_steered) -------
+    def run_with_steering(self, prompt: str, steering_vector, layer: int, coefficient: float,
+                          position_spec: str = "all", steer_n_prompt: int | None = None,
+                          all_positions: bool = False, method: str = "additive"):
+        """Steer the residual stream at block ``layer`` during the forward pass on ``prompt``; return
+        fp32 logits (final position, or all).
+
+        ``method``: ``"additive"`` (Phase 2 / ActAdd) adds ``coefficient * steering_vector``;
+        ``"spherical"`` (Phase 3) ROTATES the activation toward ``steering_vector`` by angle
+        ``coefficient`` radians, PRESERVING norm (src/spherical.py). For spherical, ``steering_vector``
+        is the target DIRECTION and ``coefficient`` is the rotation ANGLE.
+
+        Position control: ``steer_n_prompt`` (if given) injects ONLY at the first N token positions —
+        steer a prompt while scoring a teacher-forced continuation WITHOUT contaminating the answer
+        tokens. Otherwise ``position_spec`` ∈ {"all", "last"}. **Logits cast to fp32** before return."""
+        import torch
+
+        ids = self.encode_with_offsets(prompt).ids
+        positions = (slice(0, int(steer_n_prompt)) if steer_n_prompt is not None
+                     else self._steer_positions(len(ids), position_spec))
+        logits = self._forward_ids_steered(ids, steering_vector, int(layer), float(coefficient),
+                                            positions, method)
+        assert logits.dtype == torch.float32, f"backend {self.backend} steered logits not fp32"
+        return logits if all_positions else logits[-1]
+
+    @staticmethod
+    def _apply_steer(act, vec, coefficient, method):
+        """Steering transform on an activation slice ``act`` ([..., d], model dtype). additive: ``act +
+        c·vec``; spherical: norm-preserving **Slerp** of each row a FRACTION ``c`` ∈ [0,1] toward ``vec``
+        (You et al. exact form — see src/spherical.py). c=0 → unchanged; c=1 → onto the target direction.
+
+        ``vec`` may be ``[d]`` (one direction, broadcast over all rows) OR shaped to broadcast against
+        ``act`` (e.g. ``[B,1,d]`` for a per-batch-element vector — the batched/multivec path). Norm is
+        taken over the LAST dim so both cases work."""
+        import torch
+
+        v = torch.as_tensor(vec, dtype=act.dtype, device=act.device)
+        if method == "additive":
+            return act + coefficient * v
+        if method == "spherical":
+            eps = 1e-6
+            mu = v / (v.norm(dim=-1, keepdim=True) + eps)   # per-(row/batch) unit direction
+            norms = act.norm(dim=-1, keepdim=True)
+            U = act / norms.clamp_min(eps)
+            d = (U * mu).sum(-1, keepdim=True).clamp(-1.0 + eps, 1.0 - eps)
+            theta = torch.arccos(d)
+            s = torch.sin(theta).clamp_min(eps)
+            co = torch.sin((1.0 - coefficient) * theta) / s
+            ct = torch.sin(coefficient * theta) / s
+            out = norms * (co * U + ct * mu)                       # ‖out‖ == ‖act‖ (norm preserved)
+            return torch.where((norms <= eps) | (torch.sin(theta) <= eps), act, out)
+        raise ValueError(f"unknown steering method {method!r}")
+
+    def _forward_ids_steered(self, ids, steering_vector, layer, coefficient, positions, method="additive"):
+        raise NotImplementedError(f"{self.backend} backend does not implement steering")  # pragma: no cover
+
+    def run_with_steering_multivec(self, text: str, vectors, layer: int, coefficient: float,
+                                   method: str = "additive", steer_n_prompt: int | None = None):
+        """BATCHED steering: run B copies of the SAME ``text`` (same tokens → no padding) each steered
+        with a DIFFERENT vector ``vectors[b]`` at the first ``steer_n_prompt`` positions. Returns fp32
+        logits ``[B, seq, vocab]``. This collapses the random-norm control's B null draws (the ~94%
+        cost) into ONE forward — the main Phase-3 speedup."""
+        import torch
+
+        ids = self.encode_with_offsets(text).ids
+        n_prompt = int(steer_n_prompt) if steer_n_prompt is not None else len(ids)
+        logits = self._forward_ids_steered_multivec(ids, vectors, int(layer), float(coefficient),
+                                                    n_prompt, method)
+        assert logits.dtype == torch.float32
+        return logits  # [B, seq, vocab]
+
+    def _forward_ids_steered_multivec(self, ids, vectors, layer, coefficient, n_prompt, method):
+        raise NotImplementedError(f"{self.backend} backend: no batched steering")  # pragma: no cover
+
+    @staticmethod
+    def _steer_positions(seq_len: int, position_spec: str):
+        if position_spec == "all":
+            return slice(0, seq_len)
+        if position_spec == "last":
+            return slice(seq_len - 1, seq_len)
+        raise ValueError(f"unknown position_spec {position_spec!r}")
+
 
 # ---------------------------------------------------------------------------------------------
 # Shared HF-tokenizer behavior (TransformerLens + nnsight both wrap a HF fast tokenizer)
@@ -283,6 +365,39 @@ class TransformerLensHandle(_HFTokenizerMixin, ModelHandle):
         logits_out = logits[0].float().cpu() if want_logits else None
         return {"resid": resid, "logits": logits_out}
 
+    def _forward_ids_steered(self, ids, steering_vector, layer, coefficient, positions, method="additive"):
+        import torch
+
+        tokens = torch.tensor([list(ids)], device=self.device)
+        name = self.resid_hook_name(int(layer))
+
+        def _hook(act, hook):  # act: [batch, pos, d_model] in the model's compute dtype
+            act[:, positions, :] = self._apply_steer(act[:, positions, :], steering_vector, coefficient, method)
+            return act
+
+        with torch.no_grad():
+            logits = self.model.run_with_hooks(tokens, return_type="logits", fwd_hooks=[(name, _hook)])
+        return logits[0].float().cpu()  # [seq, vocab] fp32
+
+    def _forward_ids_steered_multivec(self, ids, vectors, layer, coefficient, n_prompt, method):
+        import numpy as np
+        import torch
+
+        B = len(vectors)
+        tokens = torch.tensor([list(ids)] * B, device=self.device)        # [B, seq] (identical rows)
+        V = torch.as_tensor(np.stack([np.asarray(v, np.float32) for v in vectors]),
+                            device=self.device).unsqueeze(1)              # [B, 1, d] per-element vector
+        name = self.resid_hook_name(int(layer))
+        sl = slice(0, int(n_prompt))
+
+        def _hook(act, hook):  # act: [B, pos, d_model]
+            act[:, sl, :] = self._apply_steer(act[:, sl, :], V, coefficient, method)
+            return act
+
+        with torch.no_grad():
+            logits = self.model.run_with_hooks(tokens, return_type="logits", fwd_hooks=[(name, _hook)])
+        return logits.float().cpu()  # [B, seq, vocab] fp32
+
 
 # ---------------------------------------------------------------------------------------------
 # nnsight backend (fallback)
@@ -349,6 +464,17 @@ class NNsightHandle(_HFTokenizerMixin, ModelHandle):
         resid = {int(l): self._to_seq_d(saved[int(l)]) for l in layers}  # each -> [seq, d]
         logits_out = self._to_seq_d(logits_proxy) if want_logits else None  # -> [seq, vocab]
         return {"resid": resid, "logits": logits_out}
+
+    def _forward_ids_steered(self, ids, steering_vector, layer, coefficient, positions, method="additive"):
+        import torch
+
+        ids_t = torch.tensor([list(ids)], device=self.device)
+        attn = torch.ones_like(ids_t)
+        with self.model.trace({"input_ids": ids_t, "attention_mask": attn}):
+            h = self._layer_module(int(layer)).output[0]   # [batch, pos, d] (de-tupled)
+            h[:, positions, :] = self._apply_steer(h[:, positions, :], steering_vector, coefficient, method)
+            logits_proxy = self.model.lm_head.output.save()
+        return self._to_seq_d(logits_proxy)  # [seq, vocab] fp32
 
 
 # ---------------------------------------------------------------------------------------------
@@ -454,6 +580,35 @@ class MockHandle(ModelHandle):
             top = emb + 0.5 * ctx + pos + 0.05 * self._n_layers
             logits_out = (top @ self._Wu).float().cpu()  # [seq, vocab]
         return {"resid": resid, "logits": logits_out}
+
+    def _forward_ids_steered(self, ids, steering_vector, layer, coefficient, positions, method="additive"):
+        import torch
+
+        ids_t = torch.tensor(list(ids), dtype=torch.long).clamp(0, self._d_vocab - 1)
+        emb = self._E[ids_t]
+        seq = emb.shape[0]
+        pos = torch.arange(seq, dtype=torch.float32).unsqueeze(1) * 0.01
+        ctx = torch.cumsum(emb, dim=0) / torch.arange(1, seq + 1, dtype=torch.float32).unsqueeze(1)
+        top = emb + 0.5 * ctx + pos + 0.05 * self._n_layers  # [seq, d]
+        top[positions, :] = self._apply_steer(top[positions, :], steering_vector, coefficient, method)
+        return (top @ self._Wu).float().cpu()
+
+    def _forward_ids_steered_multivec(self, ids, vectors, layer, coefficient, n_prompt, method):
+        import numpy as np
+        import torch
+
+        ids_t = torch.tensor(list(ids), dtype=torch.long).clamp(0, self._d_vocab - 1)
+        emb = self._E[ids_t]
+        seq = emb.shape[0]
+        pos = torch.arange(seq, dtype=torch.float32).unsqueeze(1) * 0.01
+        ctx = torch.cumsum(emb, dim=0) / torch.arange(1, seq + 1, dtype=torch.float32).unsqueeze(1)
+        top = emb + 0.5 * ctx + pos + 0.05 * self._n_layers  # [seq, d]
+        B = len(vectors)
+        topB = top.unsqueeze(0).repeat(B, 1, 1)              # [B, seq, d]
+        V = torch.as_tensor(np.stack([np.asarray(v, np.float32) for v in vectors])).unsqueeze(1)  # [B,1,d]
+        sl = slice(0, int(n_prompt))
+        topB[:, sl, :] = self._apply_steer(topB[:, sl, :], V, coefficient, method)
+        return (topB @ self._Wu).float().cpu()              # [B, seq, vocab]
 
 
 # ---------------------------------------------------------------------------------------------

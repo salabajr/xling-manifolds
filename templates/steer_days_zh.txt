@@ -1,0 +1,12 @@
+# Neutral ZH eval prompts for days steering. "# BT:" back-translations for the native-reader loop.
+# >>> HUMAN-GATED: a Chinese reader confirms naturalness. <<<
+我一周里最喜欢的一天是
+# BT: My favorite day of the week is
+一周里最好的一天是
+# BT: The best day of the week is
+如果只能选一天，那就是
+# BT: If I had to choose one day, it would be
+我最期待的一天是
+# BT: The day I always look forward to is
+她一周里最喜欢的一天是
+# BT: Her favorite day of the week is

@@ -1,0 +1,68 @@
+# =============================================================================
+# Phase 2 (H2) HEADLINE run — Qwen2.5-7B-Instruct (the Phase-1 confirmatory model + comparability
+# anchor; layer 19 is the Spherical-Steering reference injection site). Plain extraction (matches
+# Phase 1). Tests the years-vs-days steering dissociation, control-gated.  met stays false (human ratifies).
+# =============================================================================
+seed: 0
+preconditions: { met: false }
+
+model:
+  name: "Qwen/Qwen2.5-7B-Instruct"
+  revision: "a09a35458c702b33eeacc393d103063234e8bc28"
+  backend: "transformer_lens"
+  dtype: "bf16"
+  device: "cuda"
+  prepend_bos: false
+  tl_process_weights: false
+  n_ctx: 2048
+
+languages: [en, zh]
+
+concepts:
+  - name: years
+    registry: concepts/years.yaml
+    geometry: line
+    role: steer_target
+    templates: { en: templates/years_en.txt, zh: templates/years_zh.txt }
+    steer_prompts: { en: templates/steer_years_en.txt, zh: templates/steer_years_zh.txt }
+  - name: days
+    registry: concepts/days.yaml
+    geometry: circle
+    role: steer_target
+    templates: { en: templates/days_en.txt, zh: templates/days_zh.txt }
+    steer_prompts: { en: templates/steer_days_en.txt, zh: templates/steer_days_zh.txt }
+  - name: kinship
+    registry: concepts/kinship.yaml
+    geometry: relational
+    role: control_source
+    templates: { en: templates/kinship_en.txt, zh: templates/kinship_zh.txt }
+
+# years: a contiguous 11-year window for the steering eval — ample consecutive (y, y+1) pairs for the
+# successor-direction test while bounding the dominant random-control cost (random draws scale with
+# n_values). Phase-1 geometry used the full 1900-2025; H2 steering needs only consecutive pairs.
+years: { start: 1995, end: 2005, en_format: "{y}", zh_format: "{y}年" }
+
+extraction:
+  layers: all
+  position_kinds: [readout]
+  primary_position: readout
+  max_templates_per_value: null
+
+steering:
+  injection_layer: 19          # Spherical-Steering reference layer for 7B (sweepable)
+  coefficients: [4, 8, 12]     # default sweep (years)
+  coefficients_by_concept:     # days BREAKS off-target at the c=4 floor in the prior run -> sweep LOWER
+    days: [0.5, 1, 2, 4]       # find a clean-steering coef, OR confirm days breaks at every strength
+    years: [4, 8, 12]
+  directions: [{ src: en, tgt: zh }, { src: zh, tgt: en }]   # both; EN→ZH vs ZH→EN = pivot connection
+  position_spec: all
+  max_prompts: 4
+  days_geodesic: true          # on-manifold contrast, norm-matched to naive (the crux on/off-manifold test)
+
+controls:
+  n_random: 15                 # random-equal-norm null draws (REQUIRED gate; p<0.05 needs ~15+)
+  unrelated_concept: kinship   # concept-specificity control
+  within_language: true        # EN→EN / ZH→ZH upper bound
+
+paths: { cache_dir: cache, results_dir: results/phase2 }
+wandb: { mode: disabled, project: xling-manifolds }

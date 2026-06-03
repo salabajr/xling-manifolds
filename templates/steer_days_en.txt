@@ -1,0 +1,7 @@
+# Neutral EN eval prompts for days steering (the model's next token is plausibly a day name, with no
+# specific day forced — so an injected "+1" successor vector has room to shift logit(v+1) vs logit(v)).
+My favorite day of the week is
+The best day of the week is
+If I had to choose one day, it would be
+The day I always look forward to is
+Her favorite day of the week is

@@ -1,0 +1,61 @@
+# =============================================================================
+# Phase 3 (H3) HEADLINE — Qwen2.5-7B-Instruct (You et al. comparability anchor), layer 19.
+# Head-to-head: naive additive (Phase 2) vs on-manifold spherical Slerp rotation. Tests whether the
+# norm-preserving method steers the CIRCULAR concept (days) cleaner than the naive chord. met=false.
+# =============================================================================
+seed: 0
+preconditions: { met: false }
+
+model:
+  name: "Qwen/Qwen2.5-7B-Instruct"
+  revision: "a09a35458c702b33eeacc393d103063234e8bc28"
+  backend: "transformer_lens"
+  dtype: "bf16"
+  device: "cuda"
+  prepend_bos: false
+  tl_process_weights: false
+  n_ctx: 2048
+
+languages: [en, zh]
+
+concepts:
+  - name: days                          # PRIMARY — circular; where Phase 2 found naive steering destructive
+    registry: concepts/days.yaml
+    geometry: circle
+    role: steer_target
+    templates: { en: templates/days_en.txt, zh: templates/days_zh.txt }
+    steer_prompts: { en: templates/steer_days_en.txt, zh: templates/steer_days_zh.txt }
+  - name: years                         # ANCHOR — linear; naive already clean, spherical should be no worse
+    registry: concepts/years.yaml
+    geometry: line
+    role: steer_target
+    templates: { en: templates/years_en.txt, zh: templates/years_zh.txt }
+    steer_prompts: { en: templates/steer_years_en.txt, zh: templates/steer_years_zh.txt }
+  - name: kinship
+    registry: concepts/kinship.yaml
+    geometry: relational
+    role: control_source
+    templates: { en: templates/kinship_en.txt, zh: templates/kinship_zh.txt }
+
+years: { start: 1995, end: 2005, en_format: "{y}", zh_format: "{y}年" }
+
+extraction: { layers: all, position_kinds: [readout], primary_position: readout, max_templates_per_value: null }
+
+steering:
+  injection_layer: 19                   # project anchor (paper gave no Qwen default; sweepable)
+  directions: [{ src: en, tgt: zh }, { src: zh, tgt: en }]
+  max_prompts: 4
+
+phase3:
+  methods: [additive, spherical]
+  knobs:
+    # additive: span the Phase-2 clean window AND the onset of destruction (drop the very-high coefs
+    # we already know break)
+    additive: { days: [0.5, 1, 2, 4], years: [4, 8, 12] }
+    # spherical Slerp fraction t: the first run showed the clean action is ALL below 0.25 (t≥0.25
+    # destroys the representation) -> finer LOW-t sweep
+    spherical: { default: [0.05, 0.1, 0.15, 0.2] }
+
+controls: { n_random: 15, unrelated_concept: kinship, within_language: true }
+paths: { cache_dir: cache, results_dir: results/phase3 }
+wandb: { mode: disabled, project: xling-manifolds }

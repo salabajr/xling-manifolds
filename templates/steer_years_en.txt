@@ -1,0 +1,6 @@
+# Neutral EN eval prompts for years steering (next token plausibly a year, none forced).
+The year I remember most is
+An especially important year was
+The year everything changed was
+My favorite year was
+The year she was born was

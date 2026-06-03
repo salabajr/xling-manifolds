@@ -1,0 +1,150 @@
+{
+  "run_kind": "phase2",
+  "timestamp_utc": "2026-06-02T08:09:32.839907+00:00",
+  "run_id": "wt000f907681_6c8d5a8fa660",
+  "git_sha": "a3291c09b03541bcf53ede1da9205cd0e91cd660",
+  "git_sha_short": "a3291c09",
+  "source_hash": "000f907681",
+  "config_hash": "6c8d5a8fa660",
+  "config_path": "/p0/user/nathanwei/xling-manifolds/configs/phase2_mock.yaml",
+  "model": {
+    "name": "mock",
+    "revision": "mock-v1",
+    "backend": "mock",
+    "dtype": "fp32",
+    "device": "cpu",
+    "prepend_bos": false,
+    "n_layers": 6,
+    "d_model": 24,
+    "d_vocab": 4096
+  },
+  "library_versions": {
+    "python": "3.11.15",
+    "torch": "2.12.0+cpu",
+    "transformers": "5.9.0",
+    "transformer_lens": "3.3.0",
+    "nnsight": "0.7.0",
+    "numpy": "2.4.6"
+  },
+  "resolved_config": {
+    "seed": 0,
+    "preconditions": {
+      "met": false
+    },
+    "model": {
+      "name": "mock",
+      "backend": "mock",
+      "dtype": "fp32",
+      "device": "cpu",
+      "prepend_bos": false,
+      "mock_n_layers": 6,
+      "mock_d_model": 24
+    },
+    "languages": [
+      "en",
+      "zh"
+    ],
+    "concepts": [
+      {
+        "name": "years",
+        "registry": "concepts/years.yaml",
+        "geometry": "line",
+        "role": "steer_target",
+        "templates": {
+          "en": "templates/years_en.txt",
+          "zh": "templates/years_zh.txt"
+        },
+        "steer_prompts": {
+          "en": "templates/steer_years_en.txt",
+          "zh": "templates/steer_years_zh.txt"
+        }
+      },
+      {
+        "name": "days",
+        "registry": "concepts/days.yaml",
+        "geometry": "circle",
+        "role": "steer_target",
+        "templates": {
+          "en": "templates/days_en.txt",
+          "zh": "templates/days_zh.txt"
+        },
+        "steer_prompts": {
+          "en": "templates/steer_days_en.txt",
+          "zh": "templates/steer_days_zh.txt"
+        }
+      },
+      {
+        "name": "kinship",
+        "registry": "concepts/kinship.yaml",
+        "geometry": "relational",
+        "role": "control_source",
+        "templates": {
+          "en": "templates/kinship_en.txt",
+          "zh": "templates/kinship_zh.txt"
+        }
+      }
+    ],
+    "years": {
+      "start": 1990,
+      "end": 2000,
+      "en_format": "{y}",
+      "zh_format": "{y}年"
+    },
+    "extraction": {
+      "layers": "all",
+      "position_kinds": [
+        "readout"
+      ],
+      "primary_position": "readout",
+      "max_templates_per_value": 3
+    },
+    "steering": {
+      "injection_layer": 3,
+      "coefficients": [
+        2,
+        4
+      ],
+      "coefficients_by_concept": {
+        "days": [
+          1,
+          2
+        ],
+        "years": [
+          2,
+          4
+        ]
+      },
+      "directions": [
+        {
+          "src": "en",
+          "tgt": "zh"
+        },
+        {
+          "src": "zh",
+          "tgt": "en"
+        }
+      ],
+      "position_spec": "all",
+      "max_prompts": 2,
+      "days_geodesic": true
+    },
+    "controls": {
+      "n_random": 6,
+      "unrelated_concept": "kinship",
+      "within_language": true
+    },
+    "paths": {
+      "cache_dir": "cache",
+      "results_dir": "results/phase2_mock"
+    },
+    "wandb": {
+      "mode": "disabled",
+      "project": "xling-manifolds"
+    }
+  },
+  "extra": {
+    "verdict": "PRELIMINARY — ANCHOR-FAIL — investigate",
+    "injection_layer": 3,
+    "preconditions_met": false
+  }
+}

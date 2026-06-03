@@ -192,6 +192,50 @@ def closed_set_accuracy(
     }
 
 
+def steering_effect(logits_unsteered, logits_steered, vocab_ids, id_toward, id_from) -> dict:
+    """Phase-2 steering metric (pure-tensor, fp32). Did injecting the steering vector shift the
+    target-language prediction TOWARD ``id_toward`` (and away from ``id_from``)?
+
+    Returns the **normalized** logit-diff shift (primary), the raw shift (transparency), and an
+    accuracy-shift flag (did argmax over the concept vocab move toward ``id_toward``). Normalized by the
+    std of logits over the concept ``vocab_ids`` (per-language calibration), so EN/ZH effects compare."""
+    lu = to_fp32(logits_unsteered)
+    ls = to_fp32(logits_steered)
+    nd_u = normalized_logit_diff_from_vec(lu, vocab_ids, id_toward, id_from)
+    nd_s = normalized_logit_diff_from_vec(ls, vocab_ids, id_toward, id_from)
+    raw_u = logit_diff_from_vec(lu, id_toward, id_from)
+    raw_s = logit_diff_from_vec(ls, id_toward, id_from)
+    vocab = list(vocab_ids)
+    arg_u = vocab[int(torch.argmax(lu[vocab]))]
+    arg_s = vocab[int(torch.argmax(ls[vocab]))]
+    return {
+        "norm_shift": float(nd_s - nd_u),        # PRIMARY: positive = steered toward `toward`
+        "raw_shift": float(raw_s - raw_u),
+        "norm_unsteered": float(nd_u), "norm_steered": float(nd_s),
+        "argmax_unsteered": arg_u, "argmax_steered": arg_s,
+        "moved_to_toward": bool(arg_s == id_toward and arg_u != id_toward),
+    }
+
+
+def offtarget_preservation(logits_unsteered, logits_steered, concept_ids) -> dict:
+    """Lightweight 'did steering break the model?' check (handoff §6.4). Returns the next-token-
+    distribution KL(steered ‖ unsteered) over the FULL vocab (large ⇒ big disruption) and whether the
+    top NON-concept token is preserved (a steering 'effect' that flips/destroys off-target tokens or
+    collapses the distribution is degradation, not steering success)."""
+    lu = to_fp32(logits_unsteered)
+    ls = to_fp32(logits_steered)
+    pu = torch.softmax(lu, dim=-1)
+    ps = torch.softmax(ls, dim=-1)
+    kl = float((ps * (torch.log(ps + 1e-12) - torch.log(pu + 1e-12))).sum())
+    mask = torch.ones_like(lu, dtype=torch.bool)
+    for i in concept_ids:
+        mask[i] = False
+    nz = torch.nonzero(mask).squeeze(-1)
+    top_u = int(nz[torch.argmax(lu[mask])])
+    top_s = int(nz[torch.argmax(ls[mask])])
+    return {"kl_steered_vs_unsteered": kl, "offtarget_top1_preserved": bool(top_u == top_s)}
+
+
 def top_k_accuracy(model_handle, prompt: str, correct_token: str, k: int = 1) -> bool:
     """Secondary sanity metric (handoff §8): is the first token of ``correct_token`` in the global
     top-``k`` of the final-position distribution? (Open-vocabulary, unlike :func:`closed_set_accuracy`.)

@@ -1,0 +1,177 @@
+{
+  "run_kind": "phase1",
+  "timestamp_utc": "2026-06-01T08:41:50.611697+00:00",
+  "run_id": "wt4eb2560940_e44f69450d09",
+  "git_sha": "b9e2ffad88338df0c7ae0ff236f84facfca449cc",
+  "git_sha_short": "b9e2ffad",
+  "source_hash": "4eb2560940",
+  "config_hash": "e44f69450d09",
+  "config_path": "/p0/user/nathanwei/xling-manifolds/configs/phase1_7b.yaml",
+  "model": {
+    "name": "Qwen/Qwen2.5-7B-Instruct",
+    "revision": "a09a35458c702b33eeacc393d103063234e8bc28",
+    "backend": "transformer_lens",
+    "dtype": "bf16",
+    "device": "cuda",
+    "prepend_bos": false,
+    "n_layers": 28,
+    "d_model": 3584,
+    "d_vocab": 152064
+  },
+  "library_versions": {
+    "python": "3.11.15",
+    "torch": "2.6.0+cu124",
+    "transformers": "5.9.0",
+    "transformer_lens": "3.3.0",
+    "nnsight": "0.7.0",
+    "numpy": "2.4.6"
+  },
+  "resolved_config": {
+    "seed": 0,
+    "preconditions": {
+      "met": false,
+      "dev_model_revalidated": "by_geometry",
+      "extraction_format_recorded": true,
+      "zh_template_signoff": true
+    },
+    "model": {
+      "name": "Qwen/Qwen2.5-7B-Instruct",
+      "revision": "a09a35458c702b33eeacc393d103063234e8bc28",
+      "backend": "transformer_lens",
+      "dtype": "bf16",
+      "device": "cuda",
+      "prepend_bos": false,
+      "tl_process_weights": false,
+      "n_ctx": 2048
+    },
+    "languages": [
+      "en",
+      "zh"
+    ],
+    "concepts": [
+      {
+        "name": "days",
+        "registry": "concepts/days.yaml",
+        "geometry": "circle",
+        "role": "primary",
+        "templates": {
+          "en": "templates/days_en.txt",
+          "zh": "templates/days_zh.txt"
+        }
+      },
+      {
+        "name": "years",
+        "registry": "concepts/years.yaml",
+        "geometry": "line",
+        "role": "positive_control",
+        "templates": {
+          "en": "templates/years_en.txt",
+          "zh": "templates/years_zh.txt"
+        }
+      },
+      {
+        "name": "kinship",
+        "registry": "concepts/kinship.yaml",
+        "geometry": "relational",
+        "role": "structure_specificity_control",
+        "templates": {
+          "en": "templates/kinship_en.txt",
+          "zh": "templates/kinship_zh.txt"
+        }
+      },
+      {
+        "name": "nouns",
+        "registry": "concepts/nouns.yaml",
+        "geometry": "none",
+        "role": "floor_calibration",
+        "templates": {
+          "en": "templates/nouns_en.txt",
+          "zh": "templates/nouns_zh.txt"
+        }
+      }
+    ],
+    "years": {
+      "start": 1900,
+      "end": 2025,
+      "en_format": "{y}",
+      "zh_format": "{y}年"
+    },
+    "extraction": {
+      "layers": "all",
+      "position_kinds": [
+        "readout",
+        "last_concept",
+        "span_mean"
+      ],
+      "primary_position": "readout",
+      "max_templates_per_value": null,
+      "held_out_layer_selection": {
+        "enabled": true,
+        "method": "template_split"
+      }
+    },
+    "analysis": {
+      "primary_endpoint": {
+        "concept": "days",
+        "position": "readout",
+        "metric": {
+          "name": "distance_matrix_correlation",
+          "distance": "euclidean",
+          "corr": "spearman"
+        }
+      },
+      "null_model": {
+        "n_shuffles": 2000,
+        "n_shuffles_table": 200,
+        "seed": 0
+      },
+      "cka_kernels": [
+        "linear",
+        "rbf"
+      ],
+      "decode": {
+        "centered_and_uncentered": true
+      },
+      "thresholds": {
+        "rsa_min": 0.5,
+        "null_p_max": 0.001,
+        "cka_min": 0.6,
+        "idim_tol": 1.0,
+        "negative_control_rsa_max": 0.3,
+        "ordinal_pred_r_min": 0.7
+      },
+      "controls": {
+        "positive": [
+          "years"
+        ],
+        "structure_specificity": [
+          "kinship"
+        ],
+        "floor": [
+          "nouns"
+        ]
+      }
+    },
+    "pivot": {
+      "enabled": true,
+      "fluency_corpus": {
+        "en": "templates/fluency_en.txt",
+        "zh": "templates/fluency_zh.txt"
+      }
+    },
+    "paths": {
+      "cache_dir": "cache",
+      "results_dir": "results/phase1_7b"
+    },
+    "wandb": {
+      "mode": "disabled",
+      "project": "xling-manifolds"
+    }
+  },
+  "extra": {
+    "verdict": "PRELIMINARY — PARTIAL / REFRAME",
+    "peak_layer": 15,
+    "primary_test_r": 0.6844155844155844,
+    "preconditions_met": false
+  }
+}

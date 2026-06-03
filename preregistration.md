@@ -171,6 +171,29 @@ be filled **before** the corresponding analysis phase. Everything else below is 
   the concept vocabulary in the target language), AND exceeding the **equal-norm random-vector
   control** at p < 0.01. Accuracy reported as a secondary sanity check.
 
+> **§H2 AMENDMENT (recorded 2026-06-01, BEFORE the rerun; reason: the first 7B steering run surfaced a
+> sharper hypothesis than the original prediction).** The original "days resists naive steering" framing
+> was too coarse. First-run data: years steers cleanly cross-lingually (beats random + unrelated, ≈
+> within-language, off-target preserved); days produced LARGER effects than years (0.66→2.09) but BROKE
+> off-target preservation at every coefficient (KL up to 2.34). So days does not *resist* — the naive
+> off-manifold chord **steers violently while destroying fluency**. The reframed, sharper hypothesis:
+> *off-manifold steering of a circular concept is DESTRUCTIVE, not weak; a norm-matched on-manifold
+> (geodesic) step should steer days while PRESERVING off-target.*
+>
+> **PRE-COMMITTED interpretation grid (fixed before the rerun — do not move after seeing numbers):**
+> 1. years clean **AND** days-geodesic preserves off-target where the naive chord breaks it ⇒
+>    **geometry-dictated steering** (off-manifold = destructive; on-manifold necessary). Strongest
+>    outcome; motivates H3 (spherical steering).
+> 2. years clean **AND** days breaks off-target under BOTH naive and geodesic ⇒ circular concept **not
+>    cleanly steerable by additive methods** (honest negative paired with the years positive).
+> 3. years clean **AND** days steers cleanly (beats random + off-target preserved) at some LOWER
+>    coefficient ⇒ days IS steerable but needs gentler steering (dissociation = coefficient-sensitivity).
+> 4. years clean **AND** days shows no effect beating control at any coefficient ⇒ the original
+>    *resistance* dissociation.
+> Gate requires **degradation ≠ resistance**: a concept that "fails" with a large effect + broken
+> off-target is DESTRUCTION (cases 1/2), not resistance (case 4). The verdict must not conflate them.
+> Years is the known-good ANCHOR: it must reproduce its clean result, else a refactor bug is suspected.
+
 ## 9. Metric battery & controls
 
 - **Shape-intrinsic vs embedding-dependent split.** The primary claim rests on shape-intrinsic
